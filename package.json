@@ -13,7 +13,8 @@
     "test:windows": "node scripts/window-regression-test.cjs",
     "test:snooze": "node scripts/snooze-desktop-test.cjs",
     "build": "electron-builder --win nsis --x64",
-    "pack": "electron-builder --win --dir --x64"
+    "pack": "electron-builder --win --dir --x64",
+    "logo": "electron scripts/make-logo.cjs --raster"
   },
   "devDependencies": {
     "electron": "45.1.0",

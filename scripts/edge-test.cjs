@@ -51,12 +51,11 @@ async function action(page,type,payload={}){const r=await page.evaluate(([t,p])=
   await feedClipboard('https://example.org/new-link?utm_source=different&topic=paper');
   await expect.poll(async()=>(await state(board)).notes.filter(n=>n.board==='Reading').length).toBe(1);
   await action(board,'page',{view:'wrap'});
-  await expect.poll(()=>app.windows().find(p=>p.url().includes('view=wrap'))).toBeTruthy();
-  const wrap=app.windows().find(p=>p.url().includes('view=wrap'));await wrap.waitForSelector('[data-include]');
+  const wrap=board;await wrap.waitForSelector('body[data-view="wrap"] [data-include]');
   await wrap.locator('[data-include]').uncheck();
   await wrap.getByRole('button',{name:'Good',exact:true}).click();
   await expect(wrap.locator('[data-include]')).not.toBeChecked();
-  await wrap.getByLabel('Card size').selectOption('wide');await wrap.getByRole('button',{name:'Save card'}).click();
+  await wrap.getByLabel('Card size').selectOption('wide');await wrap.getByRole('button',{name:'Save as image'}).click();
   await expect.poll(()=>fs.existsSync(path.join(dir,'daily-wrap.png'))).toBe(true);
   const png=fs.readFileSync(path.join(dir,'daily-wrap.png'));assert.equal(png.readUInt32BE(16),1200);assert.equal(png.readUInt32BE(20),630);
   await expect(wrap.locator('[data-include]')).not.toBeChecked();

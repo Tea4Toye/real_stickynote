@@ -24,7 +24,7 @@ async function action(page,type,payload){const result=await page.evaluate(([t,p]
 
 (async()=>{
   try{
-    let board=await launch();await expect(board.getByRole('heading',{name:'Your day, on paper.'})).toBeVisible();
+    let board=await launch();await expect(board.getByRole('heading',{name:'Your day, on sticky notes.'})).toBeVisible();
     await board.getByRole('button',{name:'Stick',exact:true}).click();
     await board.getByRole('textbox',{name:'Note text',exact:true}).fill('Ship the Windows app');
     await board.getByLabel('Checklist', {exact:true}).check();
@@ -55,18 +55,18 @@ async function action(page,type,payload){const result=await page.evaluate(([t,p]
     await expect.poll(async()=> (await snapshot(board)).notes.find(n=>n.id===id).status).toBe('active');
     await action(board,'focus',{id,minutes:1});data=await snapshot(board);assert.equal(data.notes.find(n=>n.id===id).focus.durationMinutes,1);
     await action(board,'stopFocus',{id});
-    await action(board,'page',{view:'wrap'});const wrap=await pageFor('wrap');
+    await action(board,'page',{view:'wrap'});const wrap=board;await wrap.waitForSelector('body[data-view="wrap"]');
     await wrap.getByLabel('Your journal').fill('A Windows app that stays in sight.');await wrap.getByLabel('Win of the day').fill('Persistent checklists work.');
     await wrap.getByLabel("Tomorrow's one thing").fill('Refine the paper UI');
-    await wrap.getByRole('button',{name:'Save card'}).click();
+    await wrap.getByRole('button',{name:'Save as image'}).click();
     await expect.poll(()=>fs.existsSync(path.join(directory,'daily-wrap.png'))).toBe(true);
     assert.equal(fs.readFileSync(path.join(directory,'daily-wrap.png')).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     await wrap.screenshot({path:path.join(results,'daily-wrap.png')});
-    await action(board,'page',{view:'links'});const links=await pageFor('links');
-    await links.getByRole('textbox',{name:'Link URL'}).fill('https://example.com/read?utm_source=test&topic=notes');await links.getByRole('button',{name:'Save',exact:true}).click();
-    data=await snapshot(board);assert.equal(data.links[0].url,'https://example.com/read?topic=notes');
+    await action(board,'page',{view:'links'});const links=board;await links.waitForSelector('body[data-view="links"]');
+    await links.getByRole('textbox',{name:'Link URL'}).fill('https://example.com/read?utm_source=test&topic=notes');await links.getByRole('button',{name:'Save link',exact:true}).click();
+    await expect.poll(async()=>(await snapshot(board)).links[0]?.url).toBe('https://example.com/read?topic=notes');
     await action(board,'export');assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'export.json'))).notes.length,1);
-    await action(board,'page',{view:'settings'});const settings=await pageFor('settings');
+    await action(board,'page',{view:'settings'});const settings=board;await settings.waitForSelector('body[data-view="settings"]');
     await expect(settings.getByLabel('Daily Burn at midnight')).not.toBeChecked();await settings.screenshot({path:path.join(results,'settings.png')});
     await action(board,'hide');
     assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('view=note')).isVisible()),true);

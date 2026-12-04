@@ -241,6 +241,9 @@ describe('burnNotes rollover skipped days, protections, and local dates', () => 
     assert.equal(results[1].status, 'ashes');
     assert.equal(results[1].burnedAt, today.toISOString());
     assert.equal(results[1].floating, false); // floating retained
+    // Daily Burn tags its notes so the board can show them burning the next time it opens.
+    assert.equal(results[0].burnedBy, 'daily');
+    assert.equal(restoreNote(results[0], today).burnedBy, null);
   });
 
   test('protects notes created today', () => {

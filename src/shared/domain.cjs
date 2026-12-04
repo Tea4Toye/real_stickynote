@@ -138,7 +138,7 @@ function createNote(input, now = new Date()) {
   if (text.length > 10000) throw new Error('Note text exceeds 10000 characters');
   if (text.length === 0) {
     if (items.length > 0) text = 'Checklist';
-    else throw new Error('Cannot create entirely blank note');
+    else throw new Error('Write something before you stick the note.');
   }
 
   const board = typeof input.board === 'string' && BOARDS.includes(input.board) ? input.board : 'General';
@@ -185,7 +185,7 @@ function canComplete(note) {
 
 function completeNote(note, now = new Date()) {
   if (!canComplete(note)) {
-    throw new Error('Cannot complete note with unfinished checklist items');
+    throw new Error('Some checklist items are unfinished. Tick them all to crush this note.');
   }
   const isoNow = toValidDate(now).toISOString();
 
@@ -274,6 +274,7 @@ function burnNotes(notes, now = new Date()) {
       ...(shouldBurn ? {
         status: 'ashes',
         burnedAt: isoNow,
+        burnedBy: 'daily',
         updatedAt: isoNow,
         floating: Boolean(note.floating)
       } : {})
@@ -293,6 +294,7 @@ function restoreNote(note, now = new Date()) {
     updatedAt: isoNow,
     completedAt: null,
     burnedAt: null,
+    burnedBy: null,
     focus: null,
     snoozedUntil: null,
     snoozeWakeDate: null,

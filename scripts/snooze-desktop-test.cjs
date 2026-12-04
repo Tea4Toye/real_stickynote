@@ -43,7 +43,7 @@ async function topmost(id){return app.evaluate(({BrowserWindow},id)=>BrowserWind
   await expect.poll(async()=>(await state(board)).notes[0].snoozedUntil).toBe(null);
   await note.getByRole('button',{name:'Ghost mode: hold Alt to interact',exact:true}).click();
   await expect(board.locator('.ghost-recovery')).toBeVisible();
-  await board.locator('.ghost-recovery').getByRole('button',{name:'Exit ghost mode',exact:true}).click();
+  await board.locator('.ghost-recovery').getByRole('button',{name:'Turn off ghost mode',exact:true}).click();
   await expect.poll(async()=>(await state(board)).notes[0].ghost).toBe(false);
   await note.evaluate(()=>document.querySelector('#floating-paper').dataset.identity='stable-note');
   await action(board,'settings',{protectCapture:true});await action(board,'settings',{protectCapture:false});

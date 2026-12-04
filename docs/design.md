@@ -20,7 +20,7 @@ Daily Wrap includes autosaved per-day journal, win, tomorrow's task, mood, compl
 
 ## Visual direction
 
-Follow the reference's compact frosted board, narrow category chips, colored paper cards, quiet gray controls, and handwritten note text. Windows Segoe UI for controls, Segoe Print for paper. Palette: glass #f2f3f1, ink #30332d, muted #777c72, yellow #f5df8d, mint #cbe5c8, rose #f1c9ce, blue #cbdff0. This is a desktop utility, not a marketing page.
+See [design-direction.md](design-direction.md): the logo, palette, squircle shape scale, spring motion tokens, components and crush rules. It is the source of truth for anything visual.
 
 ## Acceptance
 

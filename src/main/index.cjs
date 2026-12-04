@@ -19,7 +19,7 @@ const uiFile = path.join(__dirname, '../renderer/index.html');
 const iconFile = path.join(__dirname, '../../assets/icon.png');
 
 function snapshot() {
-  return { ...store.state, runtime: { foreground: external, observerError, shortcuts, dataPath:app.getPath('userData'), warning:store.warning, microphone:nativeState.microphone } };
+  return { ...store.state, runtime: { foreground: external, observerError, shortcuts, dataPath:app.getPath('userData'), warning:store.warning, microphone:nativeState.microphone, canUndo:undo.length>0 } };
 }
 function broadcast() {
   const data = snapshot();
@@ -57,20 +57,55 @@ function createWindow(view, options={}) {
   win.loadFile(uiFile,{query:{view,...(options.noteId ? {id:options.noteId}: {})}});
   return win;
 }
+// Fade a window's native opacity: the renderer adds a spring pop on top.
+// A new fade cancels the previous one (settling its promise) and starts from the current opacity, so show/hide reverse cleanly.
+function fadeWindow(win,to,ms){
+  try{if(require('electron').systemPreferences.getAnimationSettings?.().prefersReducedMotion)ms=0;}catch{}
+  clearInterval(win.fadeTimer);win.fadeSettle?.();
+  return new Promise(resolve=>{
+    win.fadeSettle=resolve;
+    if(win.isDestroyed())return resolve();
+    if(ms<=0){win.setOpacity(to);return resolve();}
+    const from=win.getOpacity(),start=Date.now();
+    win.fadeTimer=setInterval(()=>{
+      if(win.isDestroyed()){clearInterval(win.fadeTimer);return resolve();}
+      const p=Math.min(1,(Date.now()-start)/ms),eased=1-Math.pow(1-p,3);
+      win.setOpacity(from+(to-from)*eased);
+      if(p>=1){clearInterval(win.fadeTimer);resolve();}
+    },16);
+  });
+}
+function revealWindow(win){
+  win.visibilityToken=(win.visibilityToken||0)+1;
+  const shown=win.isVisible()&&!win.isMinimized();
+  if(win.isMinimized())win.restore();
+  if(!shown){win.setOpacity(0);win.show();win.webContents.send('command',{type:'enter'});fadeWindow(win,1,190);}
+  else if(win.getOpacity()<1){fadeWindow(win,1,140);win.webContents.send('command',{type:'enter'});} // a hide was in progress: reverse it
+  win.focus();
+}
+async function concealWindow(win){
+  if(!win||win.isDestroyed()||!win.isVisible())return;
+  const token=win.visibilityToken=(win.visibilityToken||0)+1;
+  win.webContents.send('command',{type:'leave'});
+  await fadeWindow(win,0,150);
+  if(!win.isDestroyed()&&win.visibilityToken===token){win.hide();win.setOpacity(1);}
+}
+// The board, Daily Wrap, Saved links and Settings share one window so pages can slide between each other.
 function showPage(view='board', command) {
-  let win = windows.get(view);
+  let win = windows.get('board');
+  const send=()=>{if(view!=='board')win.webContents.send('command',{type:'navigate',view});else if(!command)win.webContents.send('command',{type:'navigate',view:'board'});if(command)win.webContents.send('command',command);};
   if (!win || win.isDestroyed()) {
-    win = createWindow(view, view==='settings' ? {width:540,height:780}:{});
-    windows.set(view,win);
-    win.on('close',event=>{ if (!quitting) {event.preventDefault();win.hide();} });
-    win.once('ready-to-show',()=>{win.show(); if(command) win.webContents.send('command',command);});
+    // Transparent so the board can have the same squircle corners as the notes; 12px is left for its shadow.
+    win = createWindow('board',{width:524,height:764,minWidth:414,minHeight:524,transparent:true,backgroundColor:'#00000000'});
+    windows.set('board',win);
+    win.on('close',event=>{ if (!quitting) {event.preventDefault();concealWindow(win);} });
+    win.once('ready-to-show',()=>{revealWindow(win);send();});
   } else {
-    if(win.isMinimized()) win.restore(); win.show();win.focus();
-    if(command) win.webContents.send('command',command);
+    revealWindow(win);send();
   }
   return win;
 }
-function toggleBoard() { const win=windows.get('board'); if(win?.isVisible()) win.hide(); else showPage(); }
+function toggleBoard() { const win=windows.get('board'); if(win?.isVisible()&&!win.isMinimized()) concealWindow(win); else showPage(); }
 function changeWindowGeometry(win, change) {
   clearTimeout(win.geometryTimer);
   win.programmaticMove=true;
@@ -97,7 +132,7 @@ function syncNotes() {
     if(!win || win.isDestroyed()) {
       const offset = noteWindows.size*26;
       const bounds = safeBounds(n.bounds || { ...safeBounds(null), x:screen.getPrimaryDisplay().workArea.x+65+offset, y:screen.getPrimaryDisplay().workArea.y+100+offset });
-      win=createWindow('note',{...bounds,minWidth:290,minHeight:44,skipTaskbar:true,alwaysOnTop:true,noteId:n.id,transparent:true,backgroundColor:'#00000000'});
+      win=createWindow('note',{...bounds,minWidth:290,minHeight:56,skipTaskbar:true,alwaysOnTop:true,noteId:n.id,transparent:true,backgroundColor:'#00000000'});
       win.fullWidth=bounds.width;
       win.fullHeight=bounds.height;
       win.setAlwaysOnTop(true,'screen-saver');
@@ -129,12 +164,12 @@ function refreshTray() {
   tray.setToolTip(`Real Sticky Note · ${count} unfinished`);
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'Open board',click:()=>showPage()},
-    {label:'Stick a note',accelerator:'Ctrl+Shift+T',click:()=>showPage('board',{type:'new'})},
+    {label:'New note',accelerator:'Ctrl+Shift+T',click:()=>showPage('board',{type:'new'})},
     {type:'separator'},
     {label:'Daily Wrap',click:()=>showPage('wrap')},{label:'Saved links',click:()=>showPage('links')},
-    {label:'Hide all notes',type:'checkbox',checked:store.state.settings.hideAll,click:()=>{store.state.settings.hideAll=!store.state.settings.hideAll;persist();}},
+    {label:'Hide floating notes',type:'checkbox',checked:store.state.settings.hideAll,click:()=>{store.state.settings.hideAll=!store.state.settings.hideAll;persist();}},
     {label:'Hide notes from screen capture',type:'checkbox',checked:store.state.settings.protectCapture,click:()=>{store.state.settings.protectCapture=!store.state.settings.protectCapture;persist();}},
-    {label:'Release all ghost notes',click:releaseGhosts},
+    {label:'Turn off ghost mode',click:releaseGhosts},
     {label:'Settings',click:()=>showPage('settings')}, {type:'separator'},
     {label:'Quit Real Sticky Note',click:()=>{quitting=true;app.quit();}},
   ]));
@@ -181,7 +216,7 @@ function runMaintenance() {
     n.focus.notified=true;
     const key=domain.dayKey(); const wrap=store.state.wraps[key] ||= {};
     wrap.focusMinutes=(wrap.focusMinutes||0)+n.focus.durationMinutes;
-    notify('Focus session finished',n.text.slice(0,100),()=>{noteWindows.get(n.id)?.show();});changed=true;
+    notify('Focus time’s up',n.text.slice(0,100),()=>{noteWindows.get(n.id)?.show();});changed=true;
   }
   if(changed)persist();
   if(store.state.settings.dailyPrompts){
@@ -203,7 +238,7 @@ async function action(type,payload,win) {
     }
     case 'check': {const n=findNote(data.id);if(n.status!=='active')return;remember();const item=n.items.find(i=>i.id===data.itemId);if(!item)throw new Error('Checklist item not found.');item.done=Boolean(data.done);n.updatedAt=new Date().toISOString();if(domain.canComplete(n))finish(n);persist();return;}
     case 'complete': {const n=findNote(data.id);if(n.status!=='active')return;remember();finish(n);persist();return;}
-    case 'archive': {const n=findNote(data.id);remember();n.status='ashes';n.burnedAt=new Date().toISOString();n.focus=null;persist();return;}
+    case 'archive': {const n=findNote(data.id);remember();n.status='ashes';n.burnedAt=new Date().toISOString();n.burnedBy='you';n.focus=null;persist();return;}
     case 'restore': {const n=findNote(data.id);remember();Object.assign(n,domain.restoreNote(n));persist();return;}
     case 'undo': {const previous=undo.pop();if(previous){store.state.notes=JSON.parse(previous);persist();}return;}
     case 'float': {const n=findNote(data.id);n.floating=data.value!==false;if(n.floating&&n.snoozedUntil)Object.assign(n,domain.wakeNote(n));persist();if(n.floating)noteWindows.get(n.id)?.focus();return;}
@@ -212,9 +247,9 @@ async function action(type,payload,win) {
     case 'releaseGhosts': {releaseGhosts();return;}
     case 'private': {const n=findNote(data.id);n.private=!n.private;persist();return;}
     case 'ghost': {const n=findNote(data.id);n.ghost=!n.ghost;persist();return;}
-    case 'bind': {const n=findNote(data.id);if(data.clear)n.appBinding=null;else{if(!external)throw new Error('Switch to the app you want, then reopen the board.');n.appBinding={name:external.name,offset:null};}persist();return;}
-    case 'tuck': {const n=findNote(data.id);const noteWin=noteWindows.get(n.id);if(!noteWin)return;const tucked=Boolean(data.value&&n.appBinding&&store.state.settings.tuckAppNotes&&!domain.isSnoozed(n));if(noteWin.tucked===tucked)return;noteWin.tucked=tucked;changeWindowGeometry(noteWin,()=>noteWin.setSize(noteWin.fullWidth,tucked?44:noteWin.fullHeight));return;}
-    case 'focus': {const n=findNote(data.id);const minutes=Number(data.minutes);if(!Number.isFinite(minutes)||minutes<1||minutes>180)throw new Error('Choose 1 to 180 minutes.');n.focus={endAt:Date.now()+minutes*60000,durationMinutes:minutes,notified:false};persist();return;}
+    case 'bind': {const n=findNote(data.id);if(data.clear)n.appBinding=null;else{if(!external)throw new Error('Switch to the app you want to pin this note to, then try again.');n.appBinding={name:external.name,offset:null};}persist();return;}
+    case 'tuck': {const n=findNote(data.id);const noteWin=noteWindows.get(n.id);if(!noteWin)return;const tucked=Boolean(data.value&&n.appBinding&&store.state.settings.tuckAppNotes&&!domain.isSnoozed(n));if(noteWin.tucked===tucked)return;noteWin.tucked=tucked;changeWindowGeometry(noteWin,()=>noteWin.setSize(noteWin.fullWidth,tucked?56:noteWin.fullHeight));return;}
+    case 'focus': {const n=findNote(data.id);const minutes=Number(data.minutes);if(!Number.isFinite(minutes)||minutes<1||minutes>180)throw new Error('Choose a focus time between 1 and 180 minutes.');n.focus={endAt:Date.now()+minutes*60000,durationMinutes:minutes,notified:false};persist();return;}
     case 'stopFocus': {findNote(data.id).focus=null;persist();return;}
     case 'settings': {
       const merged=validate({...store.state,settings:{...store.state.settings,...data}}).settings;
@@ -226,12 +261,12 @@ async function action(type,payload,win) {
       persist();return;
     }
     case 'wrap': {if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw new Error('Choose a valid date.');const existing=store.state.wraps[data.date]||{};for(const key of ['journal','win','tomorrow','mood'])if(typeof data[key]==='string')existing[key]=data[key].slice(0,20000);store.state.wraps[data.date]=existing;persist();return;}
-    case 'tomorrow': {const text=String(data.text||'').trim();if(!text)throw new Error('Write tomorrow\u2019s one thing first.');const date=new Date();date.setDate(date.getDate()+1);store.state.notes.unshift(domain.createNote({text,board:'Focus',dueDate:domain.dayKey(date)}));persist();return;}
-    case 'open': {const url=domain.cleanUrl(data.url);if(!url)throw new Error('This link is not a safe public web URL.');await shell.openExternal(url);return;}
+    case 'tomorrow': {const text=String(data.text||'').trim();if(!text)throw new Error('Add tomorrow\u2019s one thing first.');const date=new Date();date.setDate(date.getDate()+1);store.state.notes.unshift(domain.createNote({text,board:'Focus',dueDate:domain.dayKey(date)}));persist();return;}
+    case 'open': {const url=domain.cleanUrl(data.url);if(!url)throw new Error('Can’t open that link. Only public web addresses can be opened.');await shell.openExternal(url);return;}
     case 'copy': {await clipboard.writeText(String(data.text||'').slice(0,20000));return;}
-    case 'saveLink': {const url=domain.cleanUrl(data.url);if(!url)throw new Error('Enter a single public http or https link without credentials or secret parameters.');if(!store.state.links.some(l=>l.url===url))store.state.links.unshift({id:randomUUID(),url,title:new URL(url).hostname,createdAt:new Date().toISOString()});persist();return;}
+    case 'saveLink': {const url=domain.cleanUrl(data.url);if(!url)throw new Error('Can’t save that link. Paste a public web address (https://…) with no password or key in it.');if(!store.state.links.some(l=>l.url===url))store.state.links.unshift({id:randomUUID(),url,title:new URL(url).hostname,createdAt:new Date().toISOString()});persist();return;}
     case 'page': {if(!['board','settings','wrap','links'].includes(data.view))throw new Error('Unknown page.');showPage(data.view,data.command);return;}
-    case 'hide': {win.hide();return;}
+    case 'hide': {await concealWindow(win);return;}
     case 'minimize': {win.minimize();return;}
     case 'dataFolder': {await shell.openPath(app.getPath('userData'));return;}
     case 'export': {
@@ -261,7 +296,7 @@ function commandUrl(raw){
     if(url.hostname==='plan')showPage();if(url.hostname==='wrap')showPage('wrap');
     if(url.hostname==='privacy'){store.state.settings.protectCapture=url.searchParams.get('on')==='1';persist();}
     if(['crush','focus'].includes(url.hostname)){if(!text)throw new Error('A text query is required.');const n=store.state.notes.find(n=>n.status==='active'&&n.text.toLowerCase().includes(text.toLowerCase()));if(n){if(url.hostname==='crush'){remember();finish(n);persist();}else action('focus',{id:n.id,minutes:Number(url.searchParams.get('minutes')||25)}).catch(e=>notify('Could not start focus',e.message));}}
-  }catch(e){notify('Could not run note command',e.message);}
+  }catch(e){notify('Couldn’t run that note command',e.message);}
 }
 
 if(!app.requestSingleInstanceLock()){app.quit();}else{
