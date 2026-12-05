@@ -10,7 +10,9 @@ const { applyNativeState } = require('./note-presentation.cjs');
 const testMode = process.env.STICKY_TEST === '1';
 const demoMode = process.env.STICKY_DEMO === '1'; // npm run demo: sample data, leaves the installed app's link handler alone
 if (process.env.STICKY_DATA_DIR) app.setPath('userData', path.resolve(process.env.STICKY_DATA_DIR));
-app.setAppUserModelId('com.realstickynote.desktop');
+// Dev and demo runs get their own taskbar identity: sharing the installed app's would group them under one
+// taskbar button, which then shows electron.exe's logo instead of the sticky-note icon.
+app.setAppUserModelId(app.isPackaged?'com.realstickynote.desktop':'com.realstickynote.desktop.dev');
 // Memory: software rendering avoids a 200-300 MB GPU process (the windows are small and mostly still), and
 // process-per-site lets the board and every floating note share one renderer instead of one process each.
 if(process.env.STICKY_GPU!=='1')app.disableHardwareAcceleration();
@@ -249,14 +251,38 @@ function runMaintenance() {
   if(store.state.settings.linkCatcher)captureLink();
 }
 
+// "Pin to an app": the apps with a window open right now, front-most first, each with its own icon.
+const hiddenApps=new Set(['explorer','applicationframehost','textinputhost','shellexperiencehost','startmenuexperiencehost','searchhost','lockapp','powershell','pwsh','cmd','conhost','electron','real sticky note']);
+const appIcons=new Map();
+async function openApps(){
+  const list=(await observer?.listApps())||[];const apps=[];
+  for(const a of list){
+    if(!a.name||a.pid===process.pid||hiddenApps.has(a.name.toLowerCase())||apps.some(x=>x.name.toLowerCase()===a.name.toLowerCase()))continue;
+    // Some apps describe themselves oddly (ChatGPT's file says "Codex"); a window titled like the exe wins.
+    const label=String(a.title).toLowerCase()===a.name.toLowerCase()?a.title:(a.label||a.name);
+    if(!a.icon&&a.path&&!appIcons.has(a.path)){try{appIcons.set(a.path,(await app.getFileIcon(a.path,{size:'normal'})).toDataURL());}catch{appIcons.set(a.path,'');}}
+    const iconUrl=typeof a.icon==='string'&&a.icon.startsWith('data:image/png;base64,')?a.icon:appIcons.get(a.path)||'';
+    apps.push({name:a.name,label:label.slice(0,60),icon:iconUrl});
+    if(apps.length>=10)break;
+  }
+  if(appIcons.size>64)appIcons.clear();
+  return apps;
+}
+function appBinding(app){
+  if(!app||typeof app.name!=='string'||!app.name.trim())return null;
+  return {name:app.name.slice(0,260),label:typeof app.label==='string'&&app.label.trim()?app.label.slice(0,60):app.name.slice(0,60),offset:null};
+}
+
 async function action(type,payload,win) {
   const data=payload && typeof payload==='object' ? payload : {};
   switch(type){
-    case 'create': {remember();const note=domain.scheduleNote(domain.createNote(data));if(data.bindApp&&external)note.appBinding={name:external.name,offset:null};store.state.notes.unshift(note);persist();return note.id;}
+    case 'apps': return openApps();
+    case 'create': {remember();const note=domain.scheduleNote(domain.createNote(data));if('app' in data)note.appBinding=appBinding(data.app);store.state.notes.unshift(note);persist();return note.id;}
     case 'update': {
       const n=findNote(data.id);if(n.status!=='active')throw new Error('Revive this note before editing.');remember();
       const input={...n,...data};const clean=domain.createNote(input);const wasScheduled=domain.isScheduled(n),oldDue=n.dueDate;
       for(const key of ['text','items','board','color','dueDate','repeat','private','ghost','floating'])n[key]=clean[key];
+      if('app' in data&&(data.app?.name||'').toLowerCase()!==(n.appBinding?.name||'').toLowerCase())n.appBinding=appBinding(data.app);
       // Moving the date later keeps the note off screen until then; moving it to today brings a scheduled note back.
       if(n.dueDate!==oldDue){if(n.dueDate&&n.dueDate>domain.dayKey())Object.assign(n,domain.scheduleNote(n));else if(wasScheduled)Object.assign(n,domain.wakeNote(n));}
       n.updatedAt=new Date().toISOString();if(n.items.length&&domain.canComplete(n))finish(n);persist();return n.id;
@@ -272,7 +298,7 @@ async function action(type,payload,win) {
     case 'releaseGhosts': {releaseGhosts();return;}
     case 'private': {const n=findNote(data.id);n.private=!n.private;persist();return;}
     case 'ghost': {const n=findNote(data.id);n.ghost=!n.ghost;persist();return;}
-    case 'bind': {const n=findNote(data.id);if(data.clear)n.appBinding=null;else{if(!external)throw new Error('Switch to the app you want to pin this note to, then try again.');n.appBinding={name:external.name,offset:null};}persist();return;}
+    case 'bind': {const n=findNote(data.id);if(data.clear)n.appBinding=null;else{if(!data.app?.name)throw new Error('Choose the app to pin this note to.');n.appBinding=appBinding(data.app);}persist();return;}
     case 'tuck': {const n=findNote(data.id);const noteWin=noteWindows.get(n.id);if(!noteWin)return;const tucked=Boolean(data.value&&n.appBinding&&store.state.settings.tuckAppNotes&&!domain.isSnoozed(n));if(noteWin.tucked===tucked)return;noteWin.tucked=tucked;changeWindowGeometry(noteWin,()=>noteWin.setSize(noteWin.fullWidth,tucked?56:noteWin.fullHeight));return;}
     case 'focus': {const n=findNote(data.id);const minutes=Number(data.minutes);if(!Number.isFinite(minutes)||minutes<1||minutes>180)throw new Error('Choose a focus time between 1 and 180 minutes.');n.focus={endAt:Date.now()+minutes*60000,durationMinutes:minutes,notified:false};persist();return;}
     case 'stopFocus': {findNote(data.id).focus=null;persist();return;}

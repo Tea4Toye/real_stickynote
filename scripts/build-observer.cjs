@@ -13,7 +13,7 @@ if (!compiler) { console.warn('C# compiler not found; the PowerShell observer wi
 if (fs.existsSync(output) && fs.statSync(output).mtimeMs >= fs.statSync(source).mtimeMs && !process.argv.includes('--force')) process.exit(0);
 try {
   // winexe: no console window and no conhost.exe; stdin/stdout are the pipes the app passes in.
-  execFileSync(compiler, ['/nologo', '/optimize+', '/target:winexe', '/platform:anycpu', `/out:${output}`, source], { stdio: 'inherit' });
+  execFileSync(compiler, ['/nologo', '/optimize+', '/target:winexe', '/platform:anycpu', '/r:System.Drawing.dll', `/out:${output}`, source], { stdio: 'inherit' });
   console.log('Built', path.relative(process.cwd(), output));
 } catch (error) {
   console.warn('Could not build the observer; the PowerShell observer will be used.', error.message);

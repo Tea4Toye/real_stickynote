@@ -15,6 +15,7 @@
     "test:snooze": "node scripts/snooze-desktop-test.cjs",
     "test:drag": "node scripts/drag-test.cjs",
     "test:segments": "node scripts/segment-test.cjs",
+    "test:pin": "node scripts/pin-test.cjs",
     "prebuild": "node scripts/build-observer.cjs --force",
     "build": "electron-builder --win nsis --x64",
     "prepack": "node scripts/build-observer.cjs --force",

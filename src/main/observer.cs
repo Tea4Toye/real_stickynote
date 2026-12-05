@@ -21,9 +21,18 @@ static class Observer {
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
+    delegate bool EnumProc(IntPtr hWnd, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hWnd, uint command);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr hWnd);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
 
-    static volatile bool watchAlt, watchMic, running = true;
-    static readonly Dictionary<uint, string> names = new Dictionary<uint, string>();
+    static volatile bool watchAlt, watchMic, wantApps, running = true;
+    static readonly Dictionary<uint, string> paths = new Dictionary<uint, string>();
+    static readonly Dictionary<string, string> labels = new Dictionary<string, string>();
+    static readonly Dictionary<string, string> icons = new Dictionary<string, string>();
 
     static void Main() {
         try { SetProcessDPIAware(); } catch {}
@@ -32,7 +41,8 @@ static class Observer {
                 string line;
                 while ((line = Console.In.ReadLine()) != null) {
                     bool on = line.Contains("\"on\":true");
-                    if (line.Contains("\"type\":\"ghost\"")) watchAlt = on;
+                    if (line.Contains("\"type\":\"apps\"")) wantApps = true;
+                    else if (line.Contains("\"type\":\"ghost\"")) watchAlt = on;
                     else if (line.Contains("\"type\":\"mic\"")) watchMic = on;
                 }
             } catch {}
@@ -41,13 +51,18 @@ static class Observer {
         reader.IsBackground = true;
         reader.Start();
 
-        var output = Console.Out;
+        // UTF-8, so window titles and app names with dashes or accents reach the app intact.
+        var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
         string previous = "";
         long lastWindow = -1000, lastMic = -5000;
         bool mic = false, alt = false;
         uint pid = 0; string name = "", title = ""; RECT rect = new RECT();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (running) {
+            if (wantApps) {
+                wantApps = false;
+                try { output.WriteLine(OpenApps()); output.Flush(); } catch { return; }
+            }
             long now = clock.ElapsedMilliseconds;
             if (now - lastWindow >= 200) {
                 lastWindow = now;
@@ -79,22 +94,83 @@ static class Observer {
         }
     }
 
-    static string ProcessName(uint pid) {
+    // Apps with a normal window on screen (or minimised), front-most first, one entry per app, for "Pin to an app".
+    static string OpenApps() {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sb = new StringBuilder("{\"apps\":[");
+        EnumWindows((hWnd, data) => {
+            if (!IsWindowVisible(hWnd) || GetWindow(hWnd, 4) != IntPtr.Zero || GetWindowTextLength(hWnd) == 0) return true; // 4 = GW_OWNER
+            int ex = GetWindowLong(hWnd, -20); // GWL_EXSTYLE
+            if ((ex & 0x80) != 0 || ((ex & 0x08000000) != 0 && (ex & 0x40000) == 0)) return true; // tool windows, no-activate overlays
+            int cloaked;
+            if (DwmGetWindowAttribute(hWnd, 14, out cloaked, 4) == 0 && cloaked != 0) return true; // DWMWA_CLOAKED: hidden store apps, other desktops
+            uint pid; GetWindowThreadProcessId(hWnd, out pid);
+            string file = ProcessPath(pid), name = System.IO.Path.GetFileNameWithoutExtension(file);
+            if (name.Length == 0 || !seen.Add(name)) return true;
+            var text = new StringBuilder(512); GetWindowText(hWnd, text, text.Capacity);
+            if (seen.Count > 1) sb.Append(',');
+            sb.Append("{\"pid\":" + pid + ",\"name\":" + Quote(name) + ",\"label\":" + Quote(Label(file, name)) + ",\"path\":" + Quote(file) + ",\"title\":" + Quote(text.ToString()) + ",\"icon\":" + Quote(Icon(file)) + "}");
+            return seen.Count < 40;
+        }, IntPtr.Zero);
+        return sb.Append("]}").ToString();
+    }
+
+    // The app's own display name ("Google Chrome" rather than "chrome"), from its version info.
+    static string Label(string file, string name) {
+        string cached;
+        if (labels.TryGetValue(file, out cached)) return cached;
+        string result = name;
+        try {
+            var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(file);
+            string description = (info.FileDescription ?? "").Trim();
+            if (description.Length == 0) description = (info.ProductName ?? "").Trim();
+            foreach (var cut in new[] { " — ", " – ", " - ", ": " }) {
+                int at = description.IndexOf(cut, StringComparison.Ordinal);
+                if (at > 0) description = description.Substring(0, at);
+            }
+            if (description.Length > 0 && description.Length <= 40) result = description;
+        } catch {}
+        if (labels.Count > 256) labels.Clear();
+        labels[file] = result;
+        return result;
+    }
+
+    // The exe's own icon as a PNG data URL. (Electron's getFileIcon returns a generic icon for many apps.)
+    static string Icon(string file) {
+        string cached;
+        if (icons.TryGetValue(file, out cached)) return cached;
+        string result = "";
+        try {
+            using (var icon = System.Drawing.Icon.ExtractAssociatedIcon(file))
+            using (var bitmap = icon.ToBitmap())
+            using (var png = new System.IO.MemoryStream()) {
+                bitmap.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                result = "data:image/png;base64," + Convert.ToBase64String(png.ToArray());
+            }
+        } catch {}
+        if (icons.Count > 64) icons.Clear();
+        icons[file] = result;
+        return result;
+    }
+
+    static string ProcessName(uint pid) { return System.IO.Path.GetFileNameWithoutExtension(ProcessPath(pid)); }
+
+    static string ProcessPath(uint pid) {
         if (pid == 0) return "";
         string cached;
-        if (names.TryGetValue(pid, out cached)) return cached;
+        if (paths.TryGetValue(pid, out cached)) return cached;
         string result = "";
         IntPtr process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
         if (process != IntPtr.Zero) {
             try {
                 var buffer = new StringBuilder(1024); int size = buffer.Capacity;
                 if (QueryFullProcessImageName(process, 0, buffer, ref size)) {
-                    result = System.IO.Path.GetFileNameWithoutExtension(buffer.ToString());
+                    result = buffer.ToString();
                 }
             } finally { CloseHandle(process); }
         }
-        if (names.Count > 256) names.Clear();
-        names[pid] = result;
+        if (paths.Count > 256) paths.Clear();
+        paths[pid] = result;
         return result;
     }
 

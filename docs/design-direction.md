@@ -111,6 +111,12 @@ card**. There is no tile behind it and no letterform.
 - **The board moves itself.** Holding its top bar or heading moves the window from JavaScript (`dragWindow` in the main
   process follows the real cursor). Windows' own title-bar drag (`-webkit-app-region: drag`) didn't move the board
   reliably, so it is kept only on floating notes. `npm run test:drag` covers it.
+- **You choose the app to pin to.** The note's pin button opens a sheet of the apps open right now, front-most
+  first, each with its own icon; the New note sheet has the same choice as "Pin to app". Never pin to "whatever was
+  used last": that is always the app you were just in. The list comes from `observer.exe` (`OpenApps`, icons included,
+  because Electron's `getFileIcon` returns a generic icon for many apps). `npm run test:pin` covers it.
+- **Dev runs have their own taskbar ID** (`com.realstickynote.desktop.dev`). Sharing the installed app's ID grouped
+  `npm run demo` with it under one taskbar button showing electron.exe's logo.
 - **Pressed shapes stay round**: pressed buttons squish to about 40% of their height in radius, never a hard box.
 
 ## Motion
@@ -219,4 +225,4 @@ lists of what the app doesn't do, no slogan stacks.
 3. Motion uses the right spring, comes from its origin, has nothing running while idle, and handles reduced motion.
 4. Text contrast is at least 4.5:1 and focus rings are visible.
 5. The change works at the minimum window width (414px).
-6. Run `npm test`, `npm run test:desktop`, `npm run test:edges`, `npm run test:windows` and `npm run test:snooze`.
+6. Run `npm test`, `npm run test:desktop`, `npm run test:edges`, `npm run test:windows`, `npm run test:snooze`, `npm run test:drag`, `npm run test:segments` and `npm run test:pin`.
