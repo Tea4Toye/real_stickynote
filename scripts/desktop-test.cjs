@@ -58,7 +58,7 @@ async function action(page,type,payload){const result=await page.evaluate(([t,p]
     await action(board,'page',{view:'wrap'});const wrap=board;await wrap.waitForSelector('body[data-view="wrap"]');
     await wrap.getByLabel('Your journal').fill('A Windows app that stays in sight.');await wrap.getByLabel('Win of the day').fill('Persistent checklists work.');
     await wrap.getByLabel("Tomorrow's one thing").fill('Refine the paper UI');
-    await wrap.getByRole('button',{name:'Save as image'}).click();
+    await wrap.getByRole('button',{name:'Save image'}).click();
     await expect.poll(()=>fs.existsSync(path.join(directory,'daily-wrap.png'))).toBe(true);
     assert.equal(fs.readFileSync(path.join(directory,'daily-wrap.png')).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     await wrap.screenshot({path:path.join(results,'daily-wrap.png')});

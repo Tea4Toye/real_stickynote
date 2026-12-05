@@ -3,3 +3,4 @@ release/
 test-results/
 *.log
 .DS_Store
+src/main/observer.exe

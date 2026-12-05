@@ -8,8 +8,13 @@ const { observeWindows } = require('./windows.cjs');
 const { applyNativeState } = require('./note-presentation.cjs');
 
 const testMode = process.env.STICKY_TEST === '1';
+const demoMode = process.env.STICKY_DEMO === '1'; // npm run demo: sample data, leaves the installed app's link handler alone
 if (process.env.STICKY_DATA_DIR) app.setPath('userData', path.resolve(process.env.STICKY_DATA_DIR));
 app.setAppUserModelId('com.realstickynote.desktop');
+// Memory: software rendering avoids a 200-300 MB GPU process (the windows are small and mostly still), and
+// process-per-site lets the board and every floating note share one renderer instead of one process each.
+if(process.env.STICKY_GPU!=='1')app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('process-per-site');
 let store, tray, observer, quitting = false;
 let external = null, nativeState = { alt:false, microphone:false }, observerError = null;
 let lastClipboard = '', lastSchedule = '', lastBurnCheck=0, readingClipboard=false, undo = [];
@@ -27,6 +32,8 @@ function broadcast() {
   const containsPrivate=store.state.notes.some(n=>n.private||n.ghost);
   for(const win of windows.values())if(!win.isDestroyed())applyNativeState(win,{protection:globalProtection||containsPrivate});
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('state', data);
+  observer?.watch('ghost',store.state.notes.some(n=>n.status==='active'&&n.ghost));
+  observer?.watch('mic',Boolean(store.state.settings.autoPrivacy));
 }
 function persist() { store.save(); syncNotes(); refreshTray(); broadcast(); }
 function remember() { undo.push(JSON.stringify(store.state.notes)); if (undo.length > 30) undo.shift(); }
@@ -54,6 +61,15 @@ function createWindow(view, options={}) {
   win.webContents.on('will-navigate',event=>event.preventDefault());
   win.webContents.on('will-attach-webview',event=>event.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
+  // If the shared renderer ever dies, bring every window back instead of leaving blank or vanished notes.
+  win.webContents.on('render-process-gone',(_event,details)=>{
+    console.error('Renderer gone:',details.reason);
+    if(details.reason==='clean-exit'||quitting)return;
+    setTimeout(()=>{if(!win.isDestroyed())win.webContents.reload();},400);
+  });
+  // A window that joins the shared renderer after startup can lose its transparent background and paint a white box
+  // behind the note's rounded corners, so the transparent colour is applied again once the page exists.
+  if(options.transparent)win.webContents.on('dom-ready',()=>{if(!win.isDestroyed())win.setBackgroundColor('#00000000');});
   win.loadFile(uiFile,{query:{view,...(options.noteId ? {id:options.noteId}: {})}});
   return win;
 }
@@ -112,22 +128,26 @@ function changeWindowGeometry(win, change) {
   change();
   win.geometryTimer=setTimeout(()=>{if(!win.isDestroyed())win.programmaticMove=false;},400);
 }
+// A note gets a desktop window only while it is active, floating and not snoozed (snoozed and scheduled notes wait on the board).
+function wantsWindow(n){return n.status==='active'&&n.floating&&!domain.isSnoozed(n);}
 function applyNoteWindow(win,n) {
+  if(closingNotes.has(n.id))return;
   const settings=store.state.settings;
-  const snoozed=domain.isSnoozed(n);
-  const ghost = Boolean(n.ghost && !nativeState.alt && !snoozed);
+  const ghost = Boolean(n.ghost && !nativeState.alt);
   applyNativeState(win,{
     protection:Boolean(n.private || n.ghost || settings.protectCapture || (settings.autoPrivacy && nativeState.microphone)),
-    ignoreMouse:ghost,opacity:ghost?settings.ghostOpacity:1,topmost:!snoozed,lowered:snoozed,
-  },window=>observer?.lowerWindow(window.getNativeWindowHandle()));
+    ignoreMouse:ghost,opacity:ghost?settings.ghostOpacity:1,topmost:true,
+  });
   let visible = !settings.hideAll;
-  if(n.appBinding&&!snoozed) visible = visible && external?.name?.toLowerCase() === n.appBinding.name.toLowerCase();
-  if(visible && !win.isVisible()) win.showInactive();
+  if(n.appBinding) visible = visible && external?.name?.toLowerCase() === n.appBinding.name.toLowerCase();
+  // Never show a note window before its first paint: Windows fills a transparent window shown early with white,
+  // and with software rendering that white can stay behind the note as a box.
+  if(visible && !win.isVisible() && win.painted) win.showInactive();
   if(!visible && win.isVisible()) win.hide();
 }
 function syncNotes() {
   for(const n of store.state.notes) {
-    if(n.status!=='active' || !n.floating) continue;
+    if(!wantsWindow(n)) continue;
     let win=noteWindows.get(n.id);
     if(!win || win.isDestroyed()) {
       const offset = noteWindows.size*26;
@@ -138,23 +158,25 @@ function syncNotes() {
       win.setAlwaysOnTop(true,'screen-saver');
       win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
       noteWindows.set(n.id,win);
-      win.once('ready-to-show',()=>{ if(!win.isDestroyed()) applyNoteWindow(win,findNote(n.id)); });
+      win.once('ready-to-show',()=>{ if(win.isDestroyed())return; win.painted=true; const current=store.state.notes.find(x=>x.id===n.id); if(current&&wantsWindow(current))applyNoteWindow(win,current); });
       let boundsTimer;
       const saveBounds=(resized=false)=>{if(win.programmaticMove)return;clearTimeout(boundsTimer);boundsTimer=setTimeout(()=>{if(win.isDestroyed()||win.programmaticMove)return;const current=findNote(n.id);const actual=win.getBounds();if(resized&&!win.tucked){win.fullWidth=Math.max(290,actual.width);win.fullHeight=Math.max(210,actual.height);}current.bounds={...actual,width:win.fullWidth,height:win.fullHeight};if(current.appBinding && external)current.appBinding.offset={x:actual.x-external.x,y:actual.y-external.y};store.save();},300);};
       win.on('moved',()=>saveBounds(false));win.on('resized',()=>saveBounds(true));
       win.on('will-resize',()=>{clearTimeout(win.geometryTimer);win.programmaticMove=false;});
       win.on('closed',()=>{clearTimeout(boundsTimer);clearTimeout(win.geometryTimer);noteWindows.delete(n.id);});
-      win.on('close',event=>{if(!quitting && findNote(n.id).status==='active' && findNote(n.id).floating){event.preventDefault();showPage();}});
+      win.on('close',event=>{const current=store.state.notes.find(x=>x.id===n.id);if(!quitting && current && wantsWindow(current)){event.preventDefault();showPage();}});
     }
     applyNoteWindow(win,n);
   }
   for(const [id,win] of noteWindows) {
     const n=store.state.notes.find(n=>n.id===id);
-    if(!n || n.status!=='active' || !n.floating) {
+    if(!n || !wantsWindow(n)) {
       if(closingNotes.has(id))continue;
       closingNotes.add(id);
-      win.webContents.send('command',{type:'finish',effect:n?.status==='ashes'?'ash':store.state.settings.effect,sound:store.state.settings.sound});
-      setTimeout(()=>{closingNotes.delete(id);const current=store.state.notes.find(n=>n.id===id);if(current?.status==='active'&&current.floating)return;if(!win.isDestroyed())win.destroy();},650);
+      const effect=n?.status==='ashes'?'ash':n?.status==='active'?(domain.isSnoozed(n)?'snooze':'hide'):store.state.settings.effect;
+      win.webContents.send('command',{type:'finish',effect,sound:store.state.settings.sound});
+      // The crumple is a little longer than the other exits.
+      setTimeout(()=>{closingNotes.delete(id);const current=store.state.notes.find(n=>n.id===id);if(current&&wantsWindow(current)){win.webContents.send('command',{type:'unfinish'});applyNoteWindow(win,current);return;}if(!win.isDestroyed())win.destroy();},effect==='crush'?1300:650);
     }
   }
 }
@@ -179,7 +201,7 @@ function finish(n) {
   const completed=domain.completeNote(n);
   Object.assign(n,completed);
   const next=domain.nextOccurrence(n);
-  if(next)store.state.notes.unshift(next);
+  if(next)store.state.notes.unshift(domain.scheduleNote(next));
 }
 async function captureLink(){
   if(readingClipboard||!store.state.settings.linkCatcher)return;
@@ -209,8 +231,9 @@ function runMaintenance() {
   if(store.state.settings.dailyBurn && Date.now()-lastBurnCheck>30000){lastBurnCheck=Date.now();const notes=domain.burnNotes(store.state.notes);if(JSON.stringify(notes)!==JSON.stringify(store.state.notes)){store.state.notes=notes;changed=true;}}
   const now=Date.now();
   for(const n of store.state.notes)if(n.status==='active'&&n.snoozedUntil&&Date.parse(n.snoozedUntil)<=now){
+    const scheduled=domain.isScheduled(n,new Date(Date.parse(n.snoozedUntil)-1));
     Object.assign(n,domain.wakeNote(n));
-    notify('Your snoozed note is back',n.text.slice(0,100),()=>{noteWindows.get(n.id)?.show();});changed=true;
+    notify(scheduled?'Today’s note is on your screen':'Your snoozed note is back',n.text.slice(0,100),()=>{noteWindows.get(n.id)?.show();});changed=true;
   }
   for(const n of store.state.notes) if(n.status==='active' && n.focus && !n.focus.notified && n.focus.endAt<=now){
     n.focus.notified=true;
@@ -229,11 +252,13 @@ function runMaintenance() {
 async function action(type,payload,win) {
   const data=payload && typeof payload==='object' ? payload : {};
   switch(type){
-    case 'create': {remember();const note=domain.createNote(data);if(data.bindApp&&external)note.appBinding={name:external.name,offset:null};store.state.notes.unshift(note);persist();return note.id;}
+    case 'create': {remember();const note=domain.scheduleNote(domain.createNote(data));if(data.bindApp&&external)note.appBinding={name:external.name,offset:null};store.state.notes.unshift(note);persist();return note.id;}
     case 'update': {
       const n=findNote(data.id);if(n.status!=='active')throw new Error('Revive this note before editing.');remember();
-      const input={...n,...data};const clean=domain.createNote(input);
+      const input={...n,...data};const clean=domain.createNote(input);const wasScheduled=domain.isScheduled(n),oldDue=n.dueDate;
       for(const key of ['text','items','board','color','dueDate','repeat','private','ghost','floating'])n[key]=clean[key];
+      // Moving the date later keeps the note off screen until then; moving it to today brings a scheduled note back.
+      if(n.dueDate!==oldDue){if(n.dueDate&&n.dueDate>domain.dayKey())Object.assign(n,domain.scheduleNote(n));else if(wasScheduled)Object.assign(n,domain.wakeNote(n));}
       n.updatedAt=new Date().toISOString();if(n.items.length&&domain.canComplete(n))finish(n);persist();return n.id;
     }
     case 'check': {const n=findNote(data.id);if(n.status!=='active')return;remember();const item=n.items.find(i=>i.id===data.itemId);if(!item)throw new Error('Checklist item not found.');item.done=Boolean(data.done);n.updatedAt=new Date().toISOString();if(domain.canComplete(n))finish(n);persist();return;}
@@ -261,13 +286,45 @@ async function action(type,payload,win) {
       persist();return;
     }
     case 'wrap': {if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw new Error('Choose a valid date.');const existing=store.state.wraps[data.date]||{};for(const key of ['journal','win','tomorrow','mood'])if(typeof data[key]==='string')existing[key]=data[key].slice(0,20000);store.state.wraps[data.date]=existing;persist();return;}
-    case 'tomorrow': {const text=String(data.text||'').trim();if(!text)throw new Error('Add tomorrow\u2019s one thing first.');const date=new Date();date.setDate(date.getDate()+1);store.state.notes.unshift(domain.createNote({text,board:'Focus',dueDate:domain.dayKey(date)}));persist();return;}
+    case 'tomorrow': {
+      const text=String(data.text||'').trim();if(!text)throw new Error('Add tomorrow\u2019s one thing first.');
+      const date=new Date();date.setDate(date.getDate()+1);const dueDate=domain.dayKey(date);
+      // It waits in Focus and only appears on screen tomorrow. Pressing the button twice doesn't add it twice.
+      if(store.state.notes.some(n=>n.status==='active'&&n.dueDate===dueDate&&n.text===text))return dueDate;
+      remember();store.state.notes.unshift(domain.scheduleNote(domain.createNote({text,board:'Focus',dueDate})));persist();return dueDate;
+    }
+    case 'capture': {
+      // A snapshot of a note so the renderer can crumple the real paper. The rect is in page (DIP) coordinates.
+      const r=data.rect||{};const rect={x:Math.max(0,Math.floor(r.x)),y:Math.max(0,Math.floor(r.y)),width:Math.ceil(r.width),height:Math.ceil(r.height)};
+      if(!Object.values(rect).every(Number.isFinite)||rect.width<1||rect.height<1||rect.width>4000||rect.height>4000)throw new Error('Invalid capture area.');
+      const image=await win.webContents.capturePage(rect);return image.isEmpty()?null:image.toDataURL();
+    }
+    case 'copyCard': {
+      if(typeof data.png!=='string'||!data.png.startsWith('data:image/png;base64,')||data.png.length>12000000)throw new Error('Could not create the image.');
+      const image=nativeImage.createFromDataURL(data.png);if(image.isEmpty())throw new Error('Could not create the image.');clipboard.writeImage(image);return true;
+    }
     case 'open': {const url=domain.cleanUrl(data.url);if(!url)throw new Error('Can’t open that link. Only public web addresses can be opened.');await shell.openExternal(url);return;}
     case 'copy': {await clipboard.writeText(String(data.text||'').slice(0,20000));return;}
     case 'saveLink': {const url=domain.cleanUrl(data.url);if(!url)throw new Error('Can’t save that link. Paste a public web address (https://…) with no password or key in it.');if(!store.state.links.some(l=>l.url===url))store.state.links.unshift({id:randomUUID(),url,title:new URL(url).hostname,createdAt:new Date().toISOString()});persist();return;}
     case 'page': {if(!['board','settings','wrap','links'].includes(data.view))throw new Error('Unknown page.');showPage(data.view,data.command);return;}
     case 'hide': {await concealWindow(win);return;}
     case 'minimize': {win.minimize();return;}
+    case 'dragWindow': {
+      // The board drags itself while its top bar is held (see app.js). The main process follows the real cursor,
+      // so the window never runs away from the pointer, and keeps enough of the window on a screen to grab it again.
+      const place=(x,y)=>{const {width,height}=win.dragSize||win.getBounds(),area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+        // On a scaled display Windows rounds every move up a pixel or two, so the window would slowly grow while dragged.
+        // Ask for the size minus the error measured on the previous move, so it stays exactly the size it started at.
+        const fix=win.dragFix||(win.dragFix={w:0,h:0});
+        win.setBounds({x:Math.round(Math.max(area.x-width+140,Math.min(area.x+area.width-140,x))),y:Math.round(Math.max(area.y-12,Math.min(area.y+area.height-80,y))),width:width-fix.w,height:height-fix.h});
+        const got=win.getBounds();fix.w+=got.width-width;fix.h+=got.height-height;};
+      const stop=()=>{clearInterval(win.dragTimer);clearTimeout(win.dragLimit);win.dragTimer=null;};
+      if(data.phase==='start'){
+        stop();const cursor=screen.getCursorScreenPoint(),{x:wx,y:wy,width:w0,height:h0}=win.getBounds();win.dragSize={width:w0,height:h0};let last=cursor.x+','+cursor.y;
+        win.dragStep=()=>{if(win.isDestroyed())return stop();const c=screen.getCursorScreenPoint(),key=c.x+','+c.y;if(key===last)return;last=key;place(wx+c.x-cursor.x,wy+c.y-cursor.y);};
+        win.dragTimer=setInterval(win.dragStep,8);win.dragLimit=setTimeout(stop,120000);
+      }else{if(win.dragTimer)win.dragStep();stop();}
+      return;}
     case 'dataFolder': {await shell.openPath(app.getPath('userData'));return;}
     case 'export': {
       const target=testMode?{filePath:path.join(app.getPath('userData'),'export.json')}:await dialog.showSaveDialog(win,{defaultPath:'Real Sticky Note backup.json',filters:[{name:'JSON backup',extensions:['json']}]});
@@ -304,7 +361,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
   app.on('open-url',(event,url)=>{event.preventDefault();if(store)commandUrl(url);});
   app.whenReady().then(()=>{
     store=new Store(app.getPath('userData'));
-    if(!testMode){if(app.isPackaged)app.setAsDefaultProtocolClient('realsticky');else app.setAsDefaultProtocolClient('realsticky',process.execPath,[path.resolve(process.argv[1])]);}
+    if(!testMode&&!demoMode){if(app.isPackaged)app.setAsDefaultProtocolClient('realsticky');else app.setAsDefaultProtocolClient('realsticky',process.execPath,[path.resolve(process.argv[1])]);}
     ipcMain.handle('snapshot',event=>{if(!BrowserWindow.fromWebContents(event.sender))throw new Error('Unknown window.');return snapshot();});
     ipcMain.handle('action',async(event,type,payload)=>{try{const win=BrowserWindow.fromWebContents(event.sender);if(!win)throw new Error('Unknown window.');return {ok:true,value:await action(type,payload,win)};}catch(error){broadcast();return{ok:false,error:error.message};}});
     if(fs.existsSync(iconFile)){tray=new Tray(nativeImage.createFromPath(iconFile).resize({width:20,height:20}));tray.on('click',toggleBoard);refreshTray();}
@@ -316,22 +373,22 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
       const changed=nativeState.microphone!==update.microphone;
       nativeState=update;
       if(update.pid!==process.pid && update.name && !['powershell','pwsh','explorer'].includes(update.name.toLowerCase()))external=update;
-      for(const n of store.state.notes){const win=noteWindows.get(n.id);if(!win||win.isDestroyed()||n.status!=='active')continue;
+      for(const n of store.state.notes){const win=noteWindows.get(n.id);if(!win||win.isDestroyed()||!wantsWindow(n)||closingNotes.has(n.id))continue;
         // Own note/editor windows retain the previous app so editing doesn't hide the note.
         const own=update.pid===process.pid;
         const active=own?external:update;
-        if(n.appBinding && !domain.isSnoozed(n) && active?.name?.toLowerCase()===n.appBinding.name.toLowerCase() && !own){
+        if(n.appBinding && active?.name?.toLowerCase()===n.appBinding.name.toLowerCase() && !own){
           const offset=n.appBinding.offset || {x:active.width-win.getBounds().width-14,y:42};
           const bounds=safeBounds({...win.getBounds(),x:active.x+offset.x,y:active.y+offset.y});
           if(win.getBounds().x!==bounds.x||win.getBounds().y!==bounds.y)changeWindowGeometry(win,()=>win.setPosition(bounds.x,bounds.y));
         }
-        if(n.appBinding&&!domain.isSnoozed(n)&&!own&&active?.name?.toLowerCase()!==n.appBinding.name.toLowerCase())win.hide();else applyNoteWindow(win,n);
+        if(n.appBinding&&!own&&active?.name?.toLowerCase()!==n.appBinding.name.toLowerCase())win.hide();else applyNoteWindow(win,n);
       }
       if(changed)broadcast();
     },message=>{observerError=message;broadcast();});
     runMaintenance();syncNotes();
     const startUrl=process.argv.find(a=>a.startsWith('realsticky://'));if(startUrl)commandUrl(startUrl);
-    if(!app.getLoginItemSettings().wasOpenedAtLogin || testMode)showPage();
+    if(!app.getLoginItemSettings().wasOpenedAtLogin || testMode)showPage(demoMode&&['wrap','settings','links'].includes(process.env.STICKY_DEMO_VIEW)?process.env.STICKY_DEMO_VIEW:'board');
     setInterval(runMaintenance,1000).unref();
     powerMonitor.on('resume',()=>{runMaintenance();syncNotes();});
     screen.on('display-removed',()=>{for(const win of noteWindows.values())win.setBounds(safeBounds(win.getBounds()));});

@@ -6,15 +6,22 @@
   "private": true,
   "main": "src/main/index.cjs",
   "scripts": {
+    "prestart": "node scripts/build-observer.cjs",
     "start": "node scripts/start.cjs",
     "test": "node --test tests/*.test.cjs",
     "test:desktop": "node scripts/desktop-test.cjs",
     "test:edges": "node scripts/edge-test.cjs",
     "test:windows": "node scripts/window-regression-test.cjs",
     "test:snooze": "node scripts/snooze-desktop-test.cjs",
+    "test:drag": "node scripts/drag-test.cjs",
+    "test:segments": "node scripts/segment-test.cjs",
+    "prebuild": "node scripts/build-observer.cjs --force",
     "build": "electron-builder --win nsis --x64",
+    "prepack": "node scripts/build-observer.cjs --force",
     "pack": "electron-builder --win --dir --x64",
-    "logo": "electron scripts/make-logo.cjs --raster"
+    "logo": "electron scripts/make-logo.cjs --raster",
+    "demo": "node scripts/demo.cjs",
+    "probe:memory": "node scripts/memory-probe.cjs"
   },
   "devDependencies": {
     "electron": "45.1.0",
@@ -32,10 +39,12 @@
       "src/**/*",
       "assets/icon.png",
       "assets/icon.ico",
-      "package.json"
+      "package.json",
+      "!src/main/observer.cs"
     ],
     "asarUnpack": [
-      "src/main/*.ps1"
+      "src/main/*.ps1",
+      "src/main/*.exe"
     ],
     "win": {
       "target": "nsis",

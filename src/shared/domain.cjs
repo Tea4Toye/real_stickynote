@@ -364,6 +364,22 @@ function wakeNote(note, now = new Date()) {
   };
 }
 
+// A note dated for a later day stays off the screen until that day starts: it is snoozed until local midnight.
+function startOfDay(key) {
+  const [y, m, d] = String(key).split('-').map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+function scheduleNote(note, now = new Date()) {
+  if (!note || typeof note !== 'object') throw new TypeError('Note must be an object');
+  if (note.status !== 'active' || !note.dueDate || note.dueDate <= dayKey(toValidDate(now))) return note;
+  return { ...note, floating: true, snoozedUntil: startOfDay(note.dueDate).toISOString(), snoozeWakeDate: null };
+}
+
+function isScheduled(note, now = new Date()) {
+  return Boolean(isSnoozed(note, now) && note.dueDate && Date.parse(note.snoozedUntil) === startOfDay(note.dueDate).getTime());
+}
+
 module.exports = {
   BOARDS,
   COLORS,
@@ -377,5 +393,8 @@ module.exports = {
   restoreNote,
   snoozeNote,
   wakeNote,
-  isSnoozed
+  isSnoozed,
+  scheduleNote,
+  isScheduled,
+  startOfDay
 };

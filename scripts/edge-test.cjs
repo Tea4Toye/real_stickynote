@@ -55,7 +55,7 @@ async function action(page,type,payload={}){const r=await page.evaluate(([t,p])=
   await wrap.locator('[data-include]').uncheck();
   await wrap.getByRole('button',{name:'Good',exact:true}).click();
   await expect(wrap.locator('[data-include]')).not.toBeChecked();
-  await wrap.getByLabel('Card size').selectOption('wide');await wrap.getByRole('button',{name:'Save as image'}).click();
+  await wrap.getByRole('button',{name:'Wide',exact:true}).click();await wrap.getByRole('button',{name:'Save image'}).click();
   await expect.poll(()=>fs.existsSync(path.join(dir,'daily-wrap.png'))).toBe(true);
   const png=fs.readFileSync(path.join(dir,'daily-wrap.png'));assert.equal(png.readUInt32BE(16),1200);assert.equal(png.readUInt32BE(20),630);
   await expect(wrap.locator('[data-include]')).not.toBeChecked();

@@ -96,12 +96,22 @@ card**. There is no tile behind it and no letterform.
   - The **Stick FAB**: yellow, 52px, radius 20, docked at the right of the bottom bar. Nothing floats over content.
 - **Segmented tabs**: a tonal track with a white squircle indicator that slides between tabs.
 - **Filter chips**: outlined pills. When selected, an ink squircle indicator slides to the chip.
+- **How the indicator slides** (tabs, filter chips, mood and card-size chips): one `.seg-ind` per row, on top of the row,
+  carrying an inert copy of the row's labels in the selected colours (`placeSegments` in `app.js`). Labels stay readable
+  inside and outside it at every frame. Don't move it with a view transition: that painted over labels and left ghost text.
 - **Fields**: filled tonal squircles with a small label on top; a 2px ink ring on focus. Wrap fields are paper.
 - **Checkbox**: a 20px squircle. When checked it fills with ink and the check pops in on the bouncy spring.
 - **Switch**: the M3 switch. The thumb grows from 16 to 24 when on.
 - **Slider**: the M3 Expressive slider, with a 16px track and a bar handle with a gap.
 - **Settings**: grouped inset lists, as on iOS, with section labels outside the groups.
 - **Icons**: Material Symbols Rounded only (via Iconify). Don't mix icon sets.
+- **No native controls.** No `<select>`, no native date or time pickers, no OS popups: they render as flat Windows boxes
+  and can open behind always-on-top notes. Use `picker()` / `datePicker()` in `app.js` (a field-styled button that
+  opens a rounded paper sheet or calendar), or a chip sheet like the note's Focus and Snooze menus.
+- **The board moves itself.** Holding its top bar or heading moves the window from JavaScript (`dragWindow` in the main
+  process follows the real cursor). Windows' own title-bar drag (`-webkit-app-region: drag`) didn't move the board
+  reliably, so it is kept only on floating notes. `npm run test:drag` covers it.
+- **Pressed shapes stay round**: pressed buttons squish to about 40% of their height in radius, never a hard box.
 
 ## Motion
 
@@ -131,11 +141,25 @@ The springs are `linear()` curves generated from damped-spring maths; regenerate
   - Nothing loops or animates while idle.
   - Typing and search never trigger transitions.
   - Reduced motion skips every transition and keeps the state change.
-- **Crush**: the paper lifts slightly, then its outline is squeezed unevenly into the centre (a 16-point clip-path
-  collapsing toward a lumpy ball) while it twists and creases appear. It takes 520–560 ms, accelerating, and runs
-  the same way for floating notes and board cards.
+- **Crush** (`src/renderer/crumple.js`): real paper crumples into straight ridges that meet at sharp points, with flat
+  facets between them that each catch the light differently. So the note is snapshotted (without its buttons), cut
+  into an irregular triangle mesh and squeezed into a lumpy ball. The edges fold in first while the middle holds,
+  ridges pop in and out of the plane, every facet is lit on its own, and the ball tumbles slightly, drops and fades.
+  It takes 900 ms and runs the same way for floating notes and board cards. Canvas 2D only, one canvas, removed
+  when done. Never go back to clipping the outline: that reads as a swipe, not a squeeze.
   - The sound is synthesised to match: a run of band-passed crackles timed to the squeeze beats.
   - No audio files are used, and the AudioContext closes as soon as the sound ends.
+- **Snooze**: the note dozes off (sinks, shrinks, fades) and its window closes. It waits on the board and comes back
+  on top when the time is up. A note dated for a later day (including Daily Wrap's "Schedule it") is snoozed until
+  that day starts, so it never sits on screen early.
+
+## Daily Wrap share card
+
+The card is a celebration and an invitation, made to stop a scroll: a warm sunburst, confetti kept off the words,
+a "Mission complete!" stamp, the day's number huge with a pile of crumpled notes beside it, chips for focus minutes,
+mood and streak, the crushed list on a taped sheet (it always keeps at least three rows), the win of the day on a
+mint note, and "My productive day. What's yours?" at the foot. Post (1080 × 1350), Story (1080 × 1920) and Wide
+(1200 × 630). The Wrap page shows a live preview; **Copy image** puts it on the clipboard for pasting into a post.
 
 ## Ashes and Daily Burn
 

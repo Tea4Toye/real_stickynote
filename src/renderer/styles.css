@@ -79,7 +79,9 @@ button { cursor: pointer; }
 }
 
 /* Window chrome */
-.window-header, .note-drag { -webkit-app-region: drag; user-select: none; }
+.note-drag { -webkit-app-region: drag; user-select: none; }
+/* The board's top bar and heading move the window from JavaScript (app.js): Windows' own title-bar drag didn't move it reliably. */
+.window-header, .board-heading { user-select: none; touch-action: none; }
 button, input, select, textarea, label, a,
 .window-controls, .note-control-group, .card-actions, .card-content { -webkit-app-region: no-drag; }
 
@@ -118,8 +120,11 @@ button, input, select, textarea, label, a,
 .tonal { background: var(--surface-tonal); color: var(--ink); }
 .tonal.yellow, .tonal.paper { background: var(--paper); }
 .text-button { background: transparent; color: var(--ink); padding: 0 14px; }
-.primary:active, .tonal:active, .text-button:active, .icon-button:active, .chip:active, .fab:active,
-.finish-button:active, .pill-select:active, .data-buttons button:active { scale: 0.94; border-radius: 12px; }
+/* Pressed: a gentle squish into a rounded square. Never a hard box: about 40% of the height stays round. */
+.primary:active, .tonal:active, .text-button:active, .chip:active, .fab:active,
+.finish-button:active, .pill-button:active, .data-buttons button:active, .picker:active { scale: 0.95; border-radius: 15px; }
+.icon-button:active { scale: 0.92; border-radius: 13px; }
+.menu-chip:active { scale: 0.94; border-radius: 13px; }
 
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover { background: rgba(38, 40, 31, 0.08); color: var(--ink); }
@@ -178,7 +183,26 @@ h1 { font-family: var(--font-display); font-size: 30px; font-weight: 700; line-h
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
 .tabs button.selected { color: var(--ink); }
-.tab-ind { position: absolute; inset: 0; z-index: -1; background: var(--surface); border-radius: 15px; box-shadow: var(--shadow-1); view-transition-name: tab-ind; }
+.tabs, .board-filters, .mood-row, .size-chips { position: relative; }
+/* The row's sliding highlight (placeSegments in app.js): first in the row, so every label paints above it. */
+.seg-ind { position: absolute; left: 0; top: 0; z-index: 1; overflow: hidden; pointer-events: none; font-style: normal; }
+.seg-mirror { position: absolute; box-sizing: border-box; pointer-events: none; }
+.seg-mirror > * { visibility: visible; }
+.chip-ind .seg-mirror .chip { color: #fff; border-color: transparent; }
+.chip-ind .seg-mirror > :not(.chip) { visibility: hidden; }
+.tab-ind .seg-mirror button { color: var(--ink); }
+/* The pill covers the selected button, so it carries that button's keyboard focus ring. */
+:is(.tabs, .board-filters, .mood-row, .size-chips):has(> .selected:focus-visible) > .seg-ind { outline: 2px solid var(--ink); outline-offset: 2px; }
+:is(.tabs, .board-filters, .mood-row, .size-chips) > .selected:focus-visible { outline: none; }
+/* Rows are their own live layer in page transitions, so the old highlight never lingers as a fading copy. */
+.tabs { view-transition-name: board-tabs; }
+.board-filters { view-transition-name: board-filters; }
+::view-transition-group(board-tabs), ::view-transition-group(board-filters) { animation: none; }
+::view-transition-old(board-tabs), ::view-transition-old(board-filters) { animation: none; opacity: 0; }
+::view-transition-new(board-tabs), ::view-transition-new(board-filters) { animation: none; }
+html[data-vt="push"] .tabs, html[data-vt="pop"] .tabs, html[data-vt="sheet"] .tabs,
+html[data-vt="push"] .board-filters, html[data-vt="pop"] .board-filters, html[data-vt="sheet"] .board-filters { view-transition-name: none; }
+.tab-ind { background: var(--surface); border-radius: 15px; box-shadow: var(--shadow-1); }
 .tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
 /* Filter chips: pills that morph into squircles when selected */
@@ -192,8 +216,8 @@ h1 { font-family: var(--font-display); font-size: 30px; font-weight: 700; line-h
   border-radius: var(--r-full); font-size: 12.5px; font-weight: 600; white-space: nowrap;
   transition: border-radius var(--dur-bouncy) var(--spring-bouncy), scale var(--dur-bouncy) var(--spring-bouncy), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-.chip.selected { border-color: transparent; color: #fff; border-radius: 12px; }
-.chip-ind { position: absolute; inset: -1px; z-index: -1; background: var(--ink); border-radius: 12px; view-transition-name: chip-ind; }
+.chip.selected { border-radius: 12px; } /* its dark pill and light label are drawn by the row highlight (.seg-ind) */
+.chip-ind { background: var(--ink); border-radius: 12px; }
 
 @media (hover: hover) and (pointer: fine) { .chip:not(.selected):hover { background: rgba(38, 40, 31, 0.06); color: var(--ink); } }
 
@@ -360,7 +384,7 @@ h1 { font-family: var(--font-display); font-size: 30px; font-weight: 700; line-h
 .select-field select, .select-field input, .field input, .field textarea {
   border: none; background: transparent; outline: none; font-size: 13px; color: var(--ink); width: 100%; min-width: 0;
 }
-.select-field select, .pill-select select, .menu-field select {
+.select-field select, .menu-field select {
   appearance: none; padding-right: 18px; cursor: pointer;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2326281f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right center;
 }
@@ -438,14 +462,6 @@ body.note-window #app { height: 100%; transform-origin: 50% 0; animation: window
   padding: 4px 10px; border-radius: var(--r-full); display: inline-flex; align-items: center; gap: 5px;
 }
 .floating-footer { min-height: 54px; padding: 0 10px; display: flex; align-items: center; gap: 6px; }
-.pill-select {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 11px;
-  border-radius: var(--r-full); background: rgba(255, 255, 255, 0.55); color: var(--ink); font-size: 12.5px; font-weight: 650; cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-bouncy) var(--spring-bouncy), border-radius var(--dur-bouncy) var(--spring-bouncy);
-}
-.pill-select select { border: none; background-color: transparent; outline: none; font-weight: 650; font-size: 12.5px; max-width: 84px; }
-.pill-select:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
-@media (hover: hover) and (pointer: fine) { .pill-select:hover { background: rgba(255, 255, 255, 0.8); } }
 .footer-end { margin-left: auto; display: flex; align-items: center; }
 .finish-button {
   height: 36px; padding: 0 16px 0 12px; border: none; border-radius: var(--r-full); background: var(--ink); color: #fff;
@@ -534,9 +550,18 @@ body.finishing.effect-ash .floating-paper { animation: ashEffect 500ms var(--eas
 @keyframes char-fade { 0%, 58% { opacity: 1; } 74%, 100% { opacity: 0; } }
 .board-label.burned-tag { background: rgba(255, 255, 255, 0.7); color: #8a3b00; display: inline-flex; align-items: center; gap: 4px; }
 
-.paper-card.crumpling { animation: crushEffect 520ms linear forwards; pointer-events: none; z-index: 2; }
-.paper-card.crumpling::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: creases 520ms linear forwards;
-  background: linear-gradient(118deg, transparent 46%, rgba(110, 84, 40, 0.10) 49%, rgba(255, 255, 255, 0.4) 51%, transparent 54%), linear-gradient(64deg, transparent 38%, rgba(110, 84, 40, 0.09) 41%, rgba(255, 255, 255, 0.35) 43%, transparent 46%), radial-gradient(circle at 50% 50%, transparent 34%, rgba(110, 84, 40, 0.16) 100%); }
+/* Crumple: crumple.js snapshots the paper without its buttons and squeezes the snapshot into a ball. */
+.crush-prep .card-actions, .crush-prep .paper-meta, .crush-prep .snooze-status,
+body.crush-prep .note-control-group, body.crush-prep .floating-footer, body.crush-prep .note-tags, body.crush-prep .timer-done, body.crush-prep .note-menu { visibility: hidden; }
+.paper-card.crush-prep { pointer-events: none; }
+.paper-card.leaving { pointer-events: none; z-index: 2; }
+.paper-card.leaving.effect-toss { animation: tossEffect 460ms var(--ease-in) forwards; }
+.paper-card.leaving.effect-shred { animation: shredEffect 460ms var(--ease-in) forwards; transform-origin: 50% 0; }
+.paper-card.leaving.effect-ash { animation: ashEffect 460ms var(--ease-out) forwards; }
+/* Snooze: the note dozes off (sinks, shrinks and fades), then its window closes until it wakes. */
+body.finishing.effect-snooze .floating-paper { animation: snoozeEffect 420ms var(--ease-in) forwards; transform-origin: 50% 100%; }
+body.finishing.effect-hide .floating-paper { animation: snoozeEffect 260ms var(--ease-in) forwards; transform-origin: 50% 100%; }
+@keyframes snoozeEffect { 0% { transform: none; } 30% { transform: translateY(-4px) rotate(-1deg); } 100% { transform: translateY(18px) scale(0.82) rotate(2deg); opacity: 0; } }
 @keyframes tossEffect { 0% { transform: none; } 20% { transform: translate(-10px, 8px) rotate(-5deg); } 100% { transform: translate(120%, -110%) rotate(48deg) scale(0.55); opacity: 0; } }
 @keyframes shredEffect { 0% { transform: none; } 25% { transform: scaleY(1.03); } 100% { transform: translateY(40%) scaleY(0.05) scaleX(0.9); opacity: 0; } }
 @keyframes ashEffect { 0% { transform: none; } 100% { transform: translateY(-34px) scale(0.9); opacity: 0; } }
@@ -682,7 +707,7 @@ body:not([data-view="board"]):not([data-view="note"]) #toast { bottom: 32px; }
 /* Focus & scrollbars */
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .search-field input:focus-visible, .field input:focus-visible, .field textarea:focus-visible, .select-field select:focus-visible,
-.select-field input:focus-visible, .pill-select select:focus-visible, .menu-field select:focus-visible, .compose-paper textarea:focus-visible { outline: none; }
+.select-field input:focus-visible, .menu-field select:focus-visible, .compose-paper textarea:focus-visible { outline: none; }
 .compose-paper:focus-within { box-shadow: inset 0 0 0 2px rgba(38, 40, 31, 0.6); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; margin: 10px 0 18px; }
@@ -749,10 +774,6 @@ html[data-vt="pop"]::view-transition-new(page) { animation: page-over var(--dur-
 ::view-transition-new(board-foot) { animation: vt-fade-in 160ms 220ms var(--ease-out) both; }
 ::view-transition-group(board-foot) { animation: none; }
 html[data-vt="push"] .burn-status, html[data-vt="pop"] .burn-status, html[data-vt="sheet"] .burn-status { view-transition-name: none; }
-.mood-ind { view-transition-name: mood-ind; }
-::view-transition-old(mood-ind), ::view-transition-new(mood-ind) { animation: none; width: 100%; height: 100%; }
-::view-transition-group(mood-ind) { animation-duration: var(--dur-bouncy); animation-timing-function: var(--spring-bouncy); }
-html[data-vt="push"] .mood-ind, html[data-vt="pop"] .mood-ind { view-transition-name: none; }
 
 /* Keep every transition inside the rounded window */
 body:not(.note-window) #app { view-transition-name: shell; view-transition-group: contain; }
@@ -781,3 +802,118 @@ html[data-vt="push"]::view-transition-new(brand-mark), html[data-vt="pop"]::view
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Focus and Snooze: pill buttons that open a sheet of chips inside the note */
+.pill-button {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 11px; border: none;
+  border-radius: var(--r-full); background: rgba(255, 255, 255, 0.55); color: var(--ink); font-size: 12.5px; font-weight: 650;
+  transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-bouncy) var(--spring-bouncy), border-radius var(--dur-bouncy) var(--spring-bouncy);
+}
+.pill-button.open { background: var(--ink); color: #fff; border-radius: 13px; corner-shape: var(--squircle); }
+@media (hover: hover) and (pointer: fine) { .pill-button:not(.open):hover { background: rgba(255, 255, 255, 0.85); } }
+.note-menu {
+  position: absolute; left: 8px; right: 8px; bottom: 58px; z-index: 12; max-height: calc(100% - 66px); overflow-y: auto;
+  background: var(--surface); border-radius: var(--r-md); corner-shape: var(--squircle); padding: 12px 12px 12px;
+  box-shadow: 0 2px 6px rgba(38, 40, 31, 0.10), 0 14px 32px rgba(38, 40, 31, 0.20);
+  animation: menu-in var(--dur-bouncy) var(--spring-bouncy) both; transform-origin: 20% 100%;
+}
+.note-menu.snooze { transform-origin: 50% 100%; }
+@keyframes menu-in { from { scale: 0.82; opacity: 0; translate: 0 8px; } 50% { opacity: 1; } }
+.note-menu-title { display: flex; flex-direction: column; gap: 2px; margin: 0 2px 10px; }
+.note-menu-title strong { font-family: var(--font-display); font-size: 14px; font-weight: 700; }
+.note-menu-title span { font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.note-menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.menu-chip {
+  height: 36px; border: none; border-radius: var(--r-full); background: var(--surface-tonal); color: var(--ink);
+  font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), scale var(--dur-bouncy) var(--spring-bouncy), border-radius var(--dur-bouncy) var(--spring-bouncy);
+}
+.note-window .menu-chip { background: color-mix(in oklab, var(--paper), #fff 35%); }
+@media (hover: hover) and (pointer: fine) { .menu-chip:hover { background: var(--paper, var(--surface-tonal-2)); } }
+.snooze-status { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Our own dropdowns and calendar: a field-styled button that opens a rounded paper sheet */
+.picker {
+  display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; color: var(--ink);
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer; min-width: 0; padding: 0;
+}
+.picker .picker-value { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-chevron { flex-shrink: 0; color: var(--ink-2); transition: rotate var(--dur-bouncy) var(--spring-bouncy); }
+.picker.open .picker-chevron { rotate: 180deg; }
+.select-field .picker { width: 100%; height: 22px; }
+.select-field .picker:active { scale: 1; }
+.select-field:has(.picker:focus-visible), .select-field:has(.picker.open) { box-shadow: inset 0 0 0 2px var(--ink); }
+.select-field .picker:focus-visible { outline: none; }
+.picker.menu-field { height: 40px; padding: 0 12px 0 14px; font-weight: 600; border-radius: var(--r-full); background: var(--surface-tonal); }
+.picker.menu-field.open { box-shadow: inset 0 0 0 2px var(--ink); }
+.picker.date-field { gap: 8px; }
+.picker-menu {
+  position: fixed; z-index: 2147483000; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  background: var(--surface); color: var(--ink); border-radius: var(--r-md); corner-shape: var(--squircle); padding: 6px;
+  box-shadow: 0 0 0 1px rgba(38, 40, 31, 0.06), 0 4px 10px rgba(38, 40, 31, 0.10), 0 18px 40px rgba(38, 40, 31, 0.20);
+  animation: picker-in var(--dur-bouncy) var(--spring-bouncy) both;
+}
+.picker-menu.closing { animation: picker-out 120ms var(--ease-in) forwards; pointer-events: none; }
+@keyframes picker-in { from { scale: 0.86; opacity: 0; } 40% { opacity: 1; } }
+@keyframes picker-out { to { scale: 0.94; opacity: 0; } }
+.picker-option {
+  width: 100%; min-height: 36px; padding: 0 10px 0 12px; border: none; background: transparent; color: var(--ink);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 550;
+  border-radius: 12px; corner-shape: var(--squircle); text-align: left; transition: background-color var(--dur-fast) var(--ease-out);
+}
+.picker-option.selected { font-weight: 700; background: var(--paper-yellow); }
+.picker-option:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
+@media (hover: hover) and (pointer: fine) { .picker-option:not(.selected):hover { background: var(--surface-tonal); } }
+.picker-menu.date { padding: 10px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cal-head strong { font-family: var(--font-display); font-size: 14px; font-weight: 700; }
+.cal-head .icon-button { width: 32px; height: 32px; }
+.cal-head .flip svg { scale: -1 1; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-dow { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+.cal-grid .day {
+  aspect-ratio: 1; border: none; background: transparent; color: var(--ink); font-size: 12.5px; font-weight: 600;
+  border-radius: var(--r-full); transition: background-color var(--dur-fast) var(--ease-out), border-radius var(--dur-bouncy) var(--spring-bouncy), scale var(--dur-bouncy) var(--spring-bouncy);
+}
+.cal-grid .day.outside { color: var(--muted); opacity: 0.55; }
+.cal-grid .day.today { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.cal-grid .day.selected { background: var(--ink); color: #fff; border-radius: 12px; corner-shape: var(--squircle); }
+.cal-grid .day:active { scale: 0.9; }
+.cal-grid .day:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { .cal-grid .day:not(.selected):hover { background: var(--surface-tonal); } }
+.cal-quick { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--outline); }
+.cal-quick .chip { height: 30px; font-size: 12px; }
+
+/* Daily Wrap: room to write, and a card worth sharing */
+.journal-field textarea { min-height: 9.5em; }
+.paper-field textarea { font-size: 15.5px; line-height: 1.55; }
+#wrap-win, #wrap-tomorrow { min-height: 3.2em; }
+.tomorrow-group { display: flex; flex-direction: column; gap: 6px; }
+.tomorrow-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px 0 14px; }
+.tomorrow-row span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.tomorrow-row .tonal { min-height: 34px; padding: 0 14px; font-size: 12.5px; flex-shrink: 0; }
+.wrap-stats:has(.streak) { grid-template-columns: 1fr 1fr 1fr; }
+.stat-tile.streak { background: var(--paper-orange); }
+.share-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.size-chips { display: flex; gap: 6px; }
+.size-chips .chip { height: 32px; font-size: 12px; }
+.card-preview {
+  align-self: center; width: 100%; max-width: 360px; border-radius: var(--r-lg); corner-shape: var(--squircle); overflow: hidden;
+  box-shadow: 0 2px 6px rgba(38, 40, 31, 0.10), 0 16px 36px rgba(38, 40, 31, 0.18); rotate: -1deg; background: #fde08a;
+}
+.card-preview.story { max-width: 260px; }
+.card-preview.wide { max-width: 100%; rotate: -0.5deg; }
+.card-preview canvas { display: block; width: 100%; height: auto; }
+.wrap-actions { justify-content: flex-end; }
+.wrap-actions .primary { margin-left: 0; }
+.share-help { margin-top: -6px; text-align: right; }
+
+/* Switching Today / Crushed / Ashes: the old list leaves first, then the new one arrives, so two lists never overlap. */
+html[data-vt="tab"] .notes-grid { view-transition-name: tab-content; }
+html[data-vt="tab"]::view-transition-group(tab-content), html[data-vt="tab"]::view-transition-group(board-foot) { animation: none; }
+html[data-vt="tab"]::view-transition-old(tab-content), html[data-vt="tab"]::view-transition-old(board-foot),
+html[data-vt="tab"]::view-transition-old(*.card), html[data-vt="tab"]::view-transition-old(*.card):only-child { animation: vt-tab-out 110ms var(--ease-in) both; }
+html[data-vt="tab"]::view-transition-new(tab-content), html[data-vt="tab"]::view-transition-new(board-foot) { animation: vt-tab-in 240ms var(--ease-out) 110ms both; }
+html[data-vt="tab"]::view-transition-new(*.card), html[data-vt="tab"]::view-transition-new(*.card):only-child { animation: vt-pop var(--dur-bouncy) var(--spring-bouncy) 110ms both; }
+@keyframes vt-tab-out { to { opacity: 0; translate: 0 -6px; } }
+@keyframes vt-tab-in { from { opacity: 0; translate: 0 10px; } }
