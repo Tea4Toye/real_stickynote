@@ -24,7 +24,7 @@ function validate(data) {
     if(n.snoozedUntil!=null&&(typeof n.snoozedUntil!=='string'||!Number.isFinite(Date.parse(n.snoozedUntil))))throw new Error('Backup contains an invalid snooze deadline.');
     if(n.snoozeWakeDate!=null&&(typeof n.snoozeWakeDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(n.snoozeWakeDate)))throw new Error('Backup contains an invalid wake date.');
     if(!BOARDS.includes(n.board)||!COLORS.includes(n.color))throw new Error('Backup contains an unknown board or paper color.');
-    if (n.appBinding && (typeof n.appBinding.name !== 'string' || n.appBinding.name.length > 260 || (n.appBinding.label != null && (typeof n.appBinding.label !== 'string' || n.appBinding.label.length > 60)))) throw new Error('Backup contains an invalid app binding.');
+    if (n.appBinding && (typeof n.appBinding.name !== 'string' || n.appBinding.name.length > 260 || (n.appBinding.label != null && (typeof n.appBinding.label !== 'string' || n.appBinding.label.length > 60)) || (n.appBinding.family != null && (typeof n.appBinding.family !== 'string' || n.appBinding.family.length > 200)))) throw new Error('Backup contains an invalid app binding.');
     if (n.bounds && !['x','y','width','height'].every(k=>Number.isFinite(n.bounds[k]))) throw new Error('Backup contains invalid window bounds.');
   }
   for (const l of data.links) if (!l || typeof l.url !== 'string' || typeof l.id !== 'string' || typeof l.createdAt !== 'string') throw new Error('Backup contains an invalid link.');

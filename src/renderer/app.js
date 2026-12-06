@@ -34,9 +34,9 @@ function closePicker(refocus=true){
 }
 function placePicker(){
   if(!openPicker)return;const {button,menu}=openPicker;const r=button.getBoundingClientRect(),gap=6,margin=12;
-  const width=menu.classList.contains('date')?Math.max(272,r.width):Math.max(r.width,170);menu.style.width=`${Math.min(width,innerWidth-margin*2)}px`;
+  const width=menu.classList.contains('date')?Math.max(272,r.width):menu.classList.contains('searchable')?Math.max(290,r.width):Math.max(r.width,170);menu.style.width=`${Math.min(width,innerWidth-margin*2)}px`;
   menu.style.maxHeight='';const h=menu.offsetHeight,below=innerHeight-r.bottom-margin,above=r.top-margin;
-  const up=h>below&&above>below;const max=Math.max(120,(up?above:below)-gap);menu.style.maxHeight=`${max}px`;
+  const up=h>below&&above>below;const max=Math.min(menu.classList.contains('searchable')?420:Infinity,Math.max(120,(up?above:below)-gap));menu.style.maxHeight=`${max}px`;
   const left=Math.min(Math.max(margin,r.left),innerWidth-margin-menu.offsetWidth);
   menu.style.left=`${left}px`;menu.style.top=up?`${Math.max(margin,r.top-gap-Math.min(h,max))}px`:`${r.bottom+gap}px`;
   menu.style.transformOrigin=`${Math.min(Math.max(16,r.left+r.width/2-left),menu.offsetWidth-16)}px ${up?'100%':'0'}`;
@@ -57,13 +57,25 @@ function showPicker(button){
   const config=pickers.get(button.dataset.picker);if(!config)return;
   if(openPicker?.button===button){closePicker();return;}closePicker(false);
   const menu=document.createElement('div');const value=button.dataset.value;
-  menu.className=`picker-menu ${config.kind}`;menu.setAttribute('role',config.kind==='date'?'dialog':'listbox');menu.setAttribute('aria-label',button.getAttribute('aria-label'));
-  menu.innerHTML=config.kind==='date'?calendarHTML(config,value,(value||localDay()).slice(0,7)):listHTML(config,value);
+  menu.className=`picker-menu ${config.kind} ${config.searchable?'searchable':''}`;menu.setAttribute('role',config.kind==='date'||config.searchable?'dialog':'listbox');menu.setAttribute('aria-label',button.getAttribute('aria-label'));
+  // A long list (every installed app) gets a search box on top; typing filters the options below it.
+  menu.innerHTML=config.kind==='date'?calendarHTML(config,value,(value||localDay()).slice(0,7))
+    :config.searchable?`<label class="picker-search">${icon('search',16)}<input type="text" placeholder="${e(config.searchLabel||'Search')}" aria-label="${e(config.searchLabel||'Search')}" autocomplete="off" spellcheck="false"></label><div class="picker-options" role="listbox" aria-label="${e(button.getAttribute('aria-label'))}">${listHTML(config,value)}</div>`
+    :listHTML(config,value);
   document.body.append(menu);openPicker={button,menu,config};
   button.setAttribute('aria-expanded','true');button.classList.add('open');placePicker();
+  config.onOpen?.();
+  if(config.searchable){menu.querySelector('.picker-search input').focus({preventScroll:true});menu.querySelector('.selected')?.scrollIntoView({block:'nearest'});return;}
   (menu.querySelector('.selected')||menu.querySelector('.today')||menu.querySelector('[data-pick]'))?.focus({preventScroll:true});
   menu.querySelector('.selected')?.scrollIntoView({block:'nearest'});
 }
+function filterPicker(menu,text){
+  const query=text.trim().toLowerCase();let shown=0;
+  for(const option of menu.querySelectorAll('.picker-options [data-pick], .picker-options .muted')){const hit=!query||option.textContent.toLowerCase().includes(query);option.hidden=!hit;if(hit)shown++;}
+  menu.querySelector('.picker-empty')?.remove();
+  if(!shown)menu.querySelector('.picker-options').insertAdjacentHTML('beforeend',`<p class="picker-empty">No apps called “${e(text.trim())}”.</p>`);
+}
+document.addEventListener('input',event=>{if(openPicker&&event.target.closest('.picker-search')){filterPicker(openPicker.menu,event.target.value);openPicker.menu.querySelector('.picker-options').scrollTop=0;}});
 function pickerClick(event){
   const {button,menu,config}=openPicker;
   const month=event.target.closest('[data-month]');if(month){menu.innerHTML=calendarHTML(config,button.dataset.value,month.dataset.month);placePicker();menu.querySelector(`[data-month="${month.dataset.month}"]`)?.focus();return;}
@@ -79,7 +91,19 @@ function pickerKey(event){
   const {menu}=openPicker;
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePicker();return true;}
   if(event.key==='Tab'){closePicker(false);return false;}
-  const items=[...menu.querySelectorAll(menu.classList.contains('date')?'.day':'[data-pick]')],i=items.indexOf(document.activeElement);
+  const items=[...menu.querySelectorAll(menu.classList.contains('date')?'.day':'[data-pick]:not([hidden])')],i=items.indexOf(document.activeElement);
+  const search=menu.querySelector('.picker-search input');
+  if(search){
+    // In the search box: arrows step into the list, Enter picks the first match. In the list: typing searches.
+    if(document.activeElement===search){
+      if(event.key==='ArrowDown'){event.preventDefault();items[0]?.focus();return true;}
+      if(event.key==='Enter'){event.preventDefault();items[0]?.click();return true;}
+      return false;
+    }
+    if(event.key==='ArrowUp'&&i===0){event.preventDefault();search.focus();return true;}
+    if(event.key.length===1&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&event.key!==' '){search.focus();return false;}
+    if(event.key==='Backspace'){search.focus();return false;}
+  }
   const step={ArrowDown:menu.classList.contains('date')?7:1,ArrowUp:menu.classList.contains('date')?-7:-1,ArrowRight:1,ArrowLeft:-1}[event.key];
   if(step!==undefined&&(menu.classList.contains('date')||['ArrowDown','ArrowUp'].includes(event.key))){event.preventDefault();items[Math.min(items.length-1,Math.max(0,(i<0?0:i+step)))]?.focus();return true;}
   if(event.key==='Home'||event.key==='End'){event.preventDefault();items[event.key==='Home'?0:items.length-1]?.focus();return true;}
@@ -226,19 +250,19 @@ function noteCard(n){
   const meta=n.items.length?`${done}/${n.items.length} done`:n.dueDate?dateLabel(n.dueDate+'T12:00:00'):'';
   const repeat=n.repeat!=='none'?`<span class="repeat-tag" title="Repeats ${n.repeat}">${icon('repeat',13)}${n.repeat}</span>`:'';
   const pending=n.status==='ashes'&&tab==='active', overnight=n.status==='ashes'&&n.burnedBy==='daily';
-  return `<article class="paper-card ${e(n.color)} ${n.status==='active'||pending?'':'archived'} ${named?'':'editing-source'} ${pending?'burn-pending':''}" data-note="${e(n.id)}" style="view-transition-name:${named?'n-'+e(n.id):'none'}"><div class="paper-top"><span class="board-label ${overnight?'burned-tag':''}">${overnight?icon('flame',12)+' Burned overnight':e(n.board)}</span><span class="paper-indicators">${n.appBinding?icon('monitor',13):''}${n.private?icon('lock',13):''}${n.ghost?icon('ghost',13):''}</span></div><button class="card-content" data-action="${n.status==='active'?'edit':'noop'}" data-id="${n.id}" aria-label="${n.status==='active'?'Edit ':''}${e(n.text)}"><h2>${e(n.text)}</h2>${n.items.length?`<div class="check-preview">${n.items.slice(0,3).map(i=>`<div class="${i.done?'checked':''}"><span class="tiny-check">${i.done?icon('check',10):''}</span><span>${e(i.text)}</span></div>`).join('')}${n.items.length>3?`<span class="more-items">+${n.items.length-3} more</span>`:''}</div>`:''}</button>${isSnoozed(n)?`<button class="snooze-status" data-action="wake" data-id="${n.id}">${icon('snooze',13)} ${e(snoozeLabel(n))} · ${localDay(new Date(n.snoozedUntil))===localDay()?'Wake now':'Show now'}</button>`:''}<div class="paper-bottom"><span class="paper-meta">${meta}${meta&&repeat?' · ':''}${repeat}</span><div class="card-actions">${pending?'':n.status==='active'?`${ib('pin',n.floating?'Show on desktop':'Float on desktop','float',`data-id="${n.id}"`)}${n.ghost?ib('ghost','Exit ghost mode','ghost',`data-id="${n.id}"`):''}${n.appBinding?ib('monitor','Unpin from '+appLabel(n),'unbind-note',`data-id="${n.id}"`):''}${n.items.length?'':ib('check','Crush note','complete',`data-id="${n.id}"`)}${ib('flame','Move to Ashes','archive',`data-id="${n.id}"`)}`:`<button class="tonal revive-button" data-action="restore" data-id="${n.id}">${icon('undo',14)} Revive</button>`}</div></div></article>`;
+  return `<article class="paper-card ${e(n.color)} ${n.status==='active'||pending?'':'archived'} ${named?'':'editing-source'} ${pending?'burn-pending':''}" data-note="${e(n.id)}" style="view-transition-name:${named?'n-'+e(n.id):'none'}"><div class="paper-top"><span class="board-label ${overnight?'burned-tag':''}">${overnight?icon('flame',12)+' Burned overnight':e(n.board)}</span><span class="paper-indicators">${n.appBinding?icon('monitor',13):''}${n.private?icon('lock',13):''}${n.ghost?icon('ghost',13):''}</span></div><button class="card-content" data-action="${n.status==='active'?'edit':'noop'}" data-id="${n.id}" aria-label="${n.status==='active'?'Edit ':''}${e(n.text)}"><h2>${e(n.text)}</h2>${n.items.length?`<div class="check-preview">${n.items.slice(0,3).map(i=>`<div class="${i.done?'checked':''}"><span class="tiny-check">${i.done?icon('check',10):''}</span><span>${e(i.text)}</span></div>`).join('')}${n.items.length>3?`<span class="more-items">+${n.items.length-3} more</span>`:''}</div>`:''}</button>${isSnoozed(n)?`<button class="snooze-status" data-action="wake" data-id="${n.id}">${icon('snooze',13)} ${e(snoozeLabel(n))} · ${localDay(new Date(n.snoozedUntil))===localDay()?'Wake now':'Show now'}</button>`:''}<div class="paper-bottom"><span class="paper-meta">${meta}${meta&&repeat?' · ':''}${repeat}</span><div class="card-actions">${pending?'':n.status==='active'?`${ib('pin',n.floating?'Show on desktop':'Float on desktop','float',`data-id="${n.id}"`)}${n.ghost?ib('ghost','Exit ghost mode','ghost',`data-id="${n.id}"`):''}${cardPinButton(n)}${n.items.length?'':ib('check','Crush note','complete',`data-id="${n.id}"`)}${ib('flame','Move to Ashes','archive',`data-id="${n.id}"`)}`:`<button class="tonal revive-button" data-action="restore" data-id="${n.id}">${icon('undo',14)} Revive</button>`}</div></div></article>`;
 }
 function composer(){
   const name=editing?'n-'+e(editing):'sheet';
-  return `<div class="modal-backdrop" data-action="backdrop"><section class="composer" role="dialog" aria-modal="true" aria-labelledby="compose-title" style="view-transition-name:${name}"><div class="composer-heading"><h2 id="compose-title">${editing?'Edit note':'New note'}</h2>${ib('close',editing?'Cancel editing':'Cancel','cancel')}</div><div class="compose-paper ${draft.color}"><textarea id="note-title" aria-label="Note text" maxlength="10000" rows="1" placeholder="What do you need to remember?">${e(draft.text)}</textarea>${draft.checklist?`<textarea id="checklist-lines" aria-label="Checklist items, one per line" rows="4" placeholder="One item per line">${e(draft.items.map(i=>i.text||i).join('\n'))}</textarea><span class="paper-hint">One item per line. The note stays up until every box is ticked.</span>`:''}</div><div class="color-options" role="group" aria-label="Paper color">${colors.map(c=>`<button aria-label="${c} paper" aria-pressed="${draft.color===c}" class="color-dot ${c} ${draft.color===c?'selected':''}" data-color="${c}"></button>`).join('')}</div><div class="composer-options"><div class="select-field"><span>Board</span>${picker('note-board',{label:'Board',value:draft.board,options:boards.map(b=>({value:b,label:b})),onChange:v=>{draft.board=v;}})}</div><label class="toggle-chip"><input class="check-box" id="is-checklist" type="checkbox" ${draft.checklist?'checked':''}>Checklist</label><div class="select-field"><span>Due date</span>${datePicker('note-date',{label:'Due date',value:draft.dueDate,clearable:true,onChange:v=>{draft.dueDate=v;}})}</div><div class="select-field"><span>Repeat</span>${picker('note-repeat',{label:'Repeat',value:draft.repeat,options:[{value:'none',label:'Never'},{value:'daily',label:'Daily'},{value:'weekly',label:'Weekly'}],onChange:v=>{draft.repeat=v;}})}</div><div class="select-field wide"><span>Pin to app</span>${picker('note-app',{label:'Pin to app',value:draft.app,options:appOptions(),onChange:v=>{draft.app=v;}})}</div></div><button class="primary stick-button" data-action="save">${icon('pin',17)} ${editing?'Save changes':'Stick note'}</button><p class="composer-shortcut">Ctrl + Enter to ${editing?'save':'stick'} · Esc to cancel</p></section></div>`;
+  return `<div class="modal-backdrop" data-action="backdrop"><section class="composer" role="dialog" aria-modal="true" aria-labelledby="compose-title" style="view-transition-name:${name}"><div class="composer-heading"><h2 id="compose-title">${editing?'Edit note':'New note'}</h2>${ib('close',editing?'Cancel editing':'Cancel','cancel')}</div><div class="compose-paper ${draft.color}"><textarea id="note-title" aria-label="Note text" maxlength="10000" rows="1" placeholder="What do you need to remember?">${e(draft.text)}</textarea>${draft.checklist?`<textarea id="checklist-lines" aria-label="Checklist items, one per line" rows="4" placeholder="One item per line">${e(draft.items.map(i=>i.text||i).join('\n'))}</textarea><span class="paper-hint">One item per line. The note stays up until every box is ticked.</span>`:''}</div><div class="color-options" role="group" aria-label="Paper color">${colors.map(c=>`<button aria-label="${c} paper" aria-pressed="${draft.color===c}" class="color-dot ${c} ${draft.color===c?'selected':''}" data-color="${c}"></button>`).join('')}</div><div class="composer-options"><div class="select-field"><span>Board</span>${picker('note-board',{label:'Board',value:draft.board,options:boards.map(b=>({value:b,label:b})),onChange:v=>{draft.board=v;}})}</div><label class="toggle-chip"><input class="check-box" id="is-checklist" type="checkbox" ${draft.checklist?'checked':''}>Checklist</label><div class="select-field"><span>Due date</span>${datePicker('note-date',{label:'Due date',value:draft.dueDate,clearable:true,onChange:v=>{draft.dueDate=v;}})}</div><div class="select-field"><span>Repeat</span>${picker('note-repeat',{label:'Repeat',value:draft.repeat,options:[{value:'none',label:'Never'},{value:'daily',label:'Daily'},{value:'weekly',label:'Weekly'}],onChange:v=>{draft.repeat=v;}})}</div><div class="select-field wide"><span>Pin to app</span>${composerAppPicker()}</div></div><button class="primary stick-button" data-action="save">${icon('pin',17)} ${editing?'Save changes':'Stick note'}</button><p class="composer-shortcut">Ctrl + Enter to ${editing?'save':'stick'} · Esc to cancel</p></section></div>`;
 }
 function readDraft(){if(!$('#note-title'))return;draft.text=$('#note-title').value;draft.items=($('#checklist-lines')?.value||'').split('\n').filter(t=>t.trim()).map((text,index)=>({text:text.trim(),done:draft.items[index]?.text===text.trim()?Boolean(draft.items[index]?.done):false,id:draft.items[index]?.id}));draft.board=$('#note-board').dataset.value;draft.dueDate=$('#note-date').dataset.value;draft.repeat=$('#note-repeat').dataset.value;if($('#note-app'))draft.app=$('#note-app').dataset.value;}
 function openComposer(n){
   if(view!=='board'){view='board';}
   // A fresh sheet can be saved straight away, even right after the previous one.
   for(const key of inflight)if(key.startsWith('save:'))inflight.delete(key);
-  editing=n?.id||null;draft={text:n?.text||'',checklist:Boolean(n?.items.length),items:n?structuredClone(n.items):[],board:n?.board||(board==='All'?'General':board),color:n?.color||'yellow',dueDate:n?.dueDate||'',repeat:n?.repeat||'none',app:n?.appBinding?.name||''};
-  if(!n?.appBinding)knownApps=null;loadApps().then(()=>{const p=pickers.get('note-app');if(p)p.options=appOptions();});
+  editing=n?.id||null;draft={text:n?.text||'',checklist:Boolean(n?.items.length),items:n?structuredClone(n.items):[],board:n?.board||(board==='All'?'General':board),color:n?.color||'yellow',dueDate:n?.dueDate||'',repeat:n?.repeat||'none',app:appKey(n?.appBinding)};
+  loadLibrary();
   hideToast();
   if(n)document.querySelector(`[data-note="${CSS.escape(n.id)}"]`)?.classList.add('morph-target','morph-source');else $('.fab')?.classList.add('morph-source');
   document.documentElement.dataset.sheet='open';if(n)document.documentElement.dataset.editMorph='1';
@@ -252,7 +276,7 @@ function closeComposer(targetId){
   return transition(()=>{composing=false;editing=null;render();if(targetId){const card=document.querySelector(`[data-note="${CSS.escape(targetId)}"]`);if(card){card.style.viewTransitionClass='card sheet';card.classList.add('morph-target');}}},'sheet');
 }
 function returnFocus(targetId){requestAnimationFrame(()=>{const card=targetId&&document.querySelector(`[data-note="${CSS.escape(targetId)}"] .card-content`);(card||$('.fab'))?.focus({preventScroll:true});});}
-async function saveNote(){readDraft();const {app:appName,...fields}=draft;const payload={...fields,items:draft.checklist?draft.items:[],dueDate:draft.dueDate||null,app:appName?appOptions().find(o=>o.value===appName)?.app||{name:appName}:null};if(draft.checklist&&!payload.items.length){toast('Add at least one checklist item.');return;}const wasEditing=editing;const id=await act(editing?'update':'create',editing?{...payload,id:editing}:payload);await closeComposer(wasEditing||(typeof id==='string'?id:null)).catch(()=>{});returnFocus(wasEditing||id);toast(wasEditing?'Changes saved.':'Note stuck.');}
+async function saveNote(){readDraft();const {app:appName,...fields}=draft;const payload={...fields,items:draft.checklist?draft.items:[],dueDate:draft.dueDate||null,app:appName?pickers.get('note-app')?.options.find(o=>o.value===appName)?.app||null:null};if(draft.checklist&&!payload.items.length){toast('Add at least one checklist item.');return;}const wasEditing=editing;const id=await act(editing?'update':'create',editing?{...payload,id:editing}:payload);await closeComposer(wasEditing||(typeof id==='string'?id:null)).catch(()=>{});returnFocus(wasEditing||id);toast(wasEditing?'Changes saved.':'Note stuck.');}
 
 function renderNote(){
   const n=state.notes.find(n=>n.id===noteId);if(!n)return;
@@ -263,7 +287,7 @@ function renderNote(){
   lastItemsDone=new Map(n.items.map(i=>[i.id,i.done]));
   document.body.classList.add('note-window');colors.forEach(c=>document.body.classList.toggle(c,c===n.color));
   const ring=total?(()=>{const c=2*Math.PI*9;return `<span class="progress-ring" aria-label="${plural(unfinished,'item','items')} left"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="9"/><circle class="value" cx="12" cy="12" r="9" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c*unfinished/total).toFixed(2)}"/></svg>${unfinished} left</span>`;})():'';
-  $('#app').innerHTML=`<article class="floating-paper ${n.color} ${n.appBinding&&state.settings.tuckAppNotes&&!expanded&&!isSnoozed(n)?'tucked':''}" id="floating-paper"><i class="note-tape" aria-hidden="true"></i><div class="note-drag"><span class="board-label">${e(n.board)}${n.appBinding?' · '+e(appLabel(n)):''}</span><div class="note-control-group">${ib('edit','Edit note','edit-note')}${ib('lock',n.private?'Private: hidden from screen capture':'Hide from screen capture','private',`aria-pressed="${Boolean(n.private)}"`)}${ib('ghost',n.ghost?'Exit ghost mode':'Ghost mode: hold Alt to interact','ghost',`aria-pressed="${Boolean(n.ghost)}"`)}${ib('monitor',n.appBinding?'Unpin from '+appLabel(n):'Pin to an app','bind-note',`aria-pressed="${Boolean(n.appBinding)}" aria-haspopup="${n.appBinding?'false':'menu'}" aria-expanded="${noteMenu==='pin'}"`)}${ib('flame','Move to Ashes','archive')}</div></div><div class="floating-content"><h1>${e(n.text)}</h1>${total?`<div class="checklist">${n.items.map(i=>`<label class="check-item ${i.done?'checked':''} ${justChecked.has(i.id)?'just-checked':''}"><input class="check-box" type="checkbox" data-item="${e(i.id)}" ${i.done?'checked':''}><span>${e(i.text)}</span></label>`).join('')}</div>`:''}<div class="note-tags">${n.dueDate?`<span>Due ${dateLabel(n.dueDate+'T12:00:00')}</span>`:''}${n.repeat!=='none'?`<span>${icon('repeat',12)} ${n.repeat}</span>`:''}${n.private?`<span>${icon('lock',12)} Private</span>`:''}${n.ghost?`<span>${icon('ghost',12)} Ghost · hold Alt</span>`:''}${isSnoozed(n)?`<span class="snooze-tag">Snoozed until ${e(wakeTime(n.snoozedUntil))}</span>`:''}</div></div><footer class="floating-footer">${n.focus?`<div class="focus-running">${icon('timer',15)}<span id="countdown">${countdown(n.focus.endAt)}</span>${ib('close','Stop focus timer','stopFocus')}</div>`:`<button class="pill-button ${noteMenu==='focus'?'open':''}" data-action="menu" data-menu="focus" aria-haspopup="menu" aria-expanded="${noteMenu==='focus'}" title="Focus timer: work on just this note">${icon('timer',15)}<span>Focus</span></button>`}<button class="pill-button ${noteMenu==='snooze'?'open':''}" data-action="menu" data-menu="snooze" aria-haspopup="menu" aria-expanded="${noteMenu==='snooze'}" title="Hide this note for a while">${icon('snooze',15)}<span>Snooze</span></button><div class="footer-end">${total?ring:`<button class="finish-button" data-action="complete">${icon('check',16)} Crush</button>`}</div></footer>${noteMenu?menuSheet(noteMenu):''}${n.focus?.notified?`<div class="timer-done" role="status"><strong>Time's up. Finished?</strong><div>${!total?'<button class="primary" data-action="complete">Crush it</button>':''}<button class="tonal" data-action="extend">5 more min</button></div></div>`:''}</article>`;
+  $('#app').innerHTML=`<article class="floating-paper ${n.color} ${n.appBinding&&state.settings.tuckAppNotes&&!expanded&&!isSnoozed(n)?'tucked':''}" id="floating-paper"><i class="note-tape" aria-hidden="true"></i><div class="note-drag"><span class="board-label">${e(n.board)}${n.appBinding?' · '+e(appLabel(n)):''}</span><div class="note-control-group">${ib('edit','Edit note','edit-note')}${ib('lock',n.private?'Private: hidden from screen capture':'Hide from screen capture','private',`aria-pressed="${Boolean(n.private)}"`)}${ib('ghost',n.ghost?'Exit ghost mode':'Ghost mode: hold Alt to interact','ghost',`aria-pressed="${Boolean(n.ghost)}"`)}${ib('monitor',n.appBinding?'Unpin from '+appLabel(n):'Pin to the app you were just in','bind-note',`aria-pressed="${Boolean(n.appBinding)}"`)}${ib('flame','Move to Ashes','archive')}</div></div><div class="floating-content"><h1>${e(n.text)}</h1>${total?`<div class="checklist">${n.items.map(i=>`<label class="check-item ${i.done?'checked':''} ${justChecked.has(i.id)?'just-checked':''}"><input class="check-box" type="checkbox" data-item="${e(i.id)}" ${i.done?'checked':''}><span>${e(i.text)}</span></label>`).join('')}</div>`:''}<div class="note-tags">${n.appBinding?`<span>${icon('monitor',12)} Shows with ${e(appLabel(n))}</span>`:''}${n.dueDate?`<span>Due ${dateLabel(n.dueDate+'T12:00:00')}</span>`:''}${n.repeat!=='none'?`<span>${icon('repeat',12)} ${n.repeat}</span>`:''}${n.private?`<span>${icon('lock',12)} Private</span>`:''}${n.ghost?`<span>${icon('ghost',12)} Ghost · hold Alt</span>`:''}${isSnoozed(n)?`<span class="snooze-tag">Snoozed until ${e(wakeTime(n.snoozedUntil))}</span>`:''}</div></div><footer class="floating-footer">${n.focus?`<div class="focus-running">${icon('timer',15)}<span id="countdown">${countdown(n.focus.endAt)}</span>${ib('close','Stop focus timer','stopFocus')}</div>`:`<button class="pill-button ${noteMenu==='focus'?'open':''}" data-action="menu" data-menu="focus" aria-haspopup="menu" aria-expanded="${noteMenu==='focus'}" title="Focus timer: work on just this note">${icon('timer',15)}<span>Focus</span></button>`}<button class="pill-button ${noteMenu==='snooze'?'open':''}" data-action="menu" data-menu="snooze" aria-haspopup="menu" aria-expanded="${noteMenu==='snooze'}" title="Hide this note for a while">${icon('snooze',15)}<span>Snooze</span></button><div class="footer-end">${total?ring:`<button class="finish-button" data-action="complete">${icon('check',16)} Crush</button>`}</div></footer>${noteMenu?menuSheet(noteMenu):''}${n.focus?.notified?`<div class="timer-done" role="status"><strong>Time's up. Finished?</strong><div>${!total?'<button class="primary" data-action="complete">Crush it</button>':''}<button class="tonal" data-action="extend">5 more min</button></div></div>`:''}</article>`;
   const shouldTuck=Boolean(n.appBinding&&state.settings.tuckAppNotes&&!expanded&&!isSnoozed(n));
   if(noteTucked!==shouldTuck){noteTucked=shouldTuck;act('tuck',{id:noteId,value:shouldTuck}).catch(()=>{});}
   const leaving=n.status!=='active'||!n.floating||isSnoozed(n);
@@ -276,22 +300,45 @@ const menus={
   snooze:{title:'Snooze',help:'Hide this note for a while. It comes back on top when time’s up.',action:'snooze',options:[5,15,30,60,120,180]},
 };
 const minutesLabel=m=>m<60?`${m} min`:m%60?`${Math.floor(m/60)} h ${m%60} min`:`${m/60} hour${m===60?'':'s'}`;
-function menuSheet(kind){
-  if(kind==='pin')return `<div class="note-menu pin" role="menu" aria-label="Pin to an app"><p class="note-menu-title"><strong>Pin to an app</strong><span>The note shows only while that app is in front, and follows its window around.</span></p><div class="note-menu-apps">${knownApps===null?'<span class="menu-empty">Finding your open apps…</span>':knownApps.length?knownApps.map(a=>`<button class="menu-chip app-chip" role="menuitem" data-action="pin-app" data-app="${e(a.name)}">${appIconHTML(a)}<span>${e(a.label)}</span></button>`).join(''):'<span class="menu-empty">No other apps are open. Open the app you want, then pin.</span>'}</div></div>`;
-  const m=menus[kind];return `<div class="note-menu ${kind}" role="menu" aria-label="${m.title}"><p class="note-menu-title"><strong>${m.title}</strong><span>${m.help}</span></p><div class="note-menu-grid">${m.options.map(x=>`<button class="menu-chip" role="menuitem" data-action="${m.action}" data-minutes="${x}">${minutesLabel(x)}</button>`).join('')}</div></div>`;}
-function setMenu(kind){noteMenu=kind;if(kind==='pin'){knownApps=null;loadApps().then(()=>{if(noteMenu!=='pin')return;render();requestAnimationFrame(()=>$('.note-menu .menu-chip')?.focus({preventScroll:true}));});}render();if(kind)requestAnimationFrame(()=>$('.note-menu .menu-chip')?.focus({preventScroll:true}));}
-// Apps you can pin a note to: whatever has a window open right now, front-most first (listed by the main process).
-let knownApps=null,appsRequest=null;
-function loadApps(){if(!appsRequest)appsRequest=act('apps').catch(()=>[]).then(list=>{knownApps=Array.isArray(list)?list:[];appsRequest=null;return knownApps;});return appsRequest;}
+function menuSheet(kind){const m=menus[kind];return `<div class="note-menu ${kind}" role="menu" aria-label="${m.title}"><p class="note-menu-title"><strong>${m.title}</strong><span>${m.help}</span></p><div class="note-menu-grid">${m.options.map(x=>`<button class="menu-chip" role="menuitem" data-action="${m.action}" data-minutes="${x}">${minutesLabel(x)}</button>`).join('')}</div></div>`;}
+function setMenu(kind){noteMenu=kind;render();if(kind)requestAnimationFrame(()=>$('.note-menu .menu-chip')?.focus({preventScroll:true}));}
+// Pin to app. A floating note pins to the app you were just in (one click). On the board you choose from every
+// installed app in a searchable list. Apps are keyed by package family (Store apps) or exe name.
+let library=null,libraryRequest=null;
+function loadLibrary(){
+  if(!libraryRequest)libraryRequest=act('library').catch(()=>null).then(list=>{libraryRequest=null;if(Array.isArray(list))library=list;else if(!library)library=[];refreshAppPickers();return library;});
+  return libraryRequest;
+}
+const appKey=a=>a?(a.family?'pkg:'+a.family.toLowerCase():'exe:'+String(a.name||'').toLowerCase()):'';
 const appLabel=n=>n.appBinding?.label||n.appBinding?.name||'';
 const appIconHTML=a=>a.icon?`<img class="app-icon" src="${e(a.icon)}" alt="">`:`<span class="app-icon">${icon('monitor',14)}</span>`;
-function appOptions(){
-  const options=[{value:'',label:'Don’t pin'}];
-  const current=editing&&state.notes.find(n=>n.id===editing)?.appBinding;
-  if(current)options.push({value:current.name,label:current.label||current.name,app:{name:current.name,label:current.label||current.name}});
-  for(const a of knownApps||[])if(!options.some(o=>o.value.toLowerCase()===a.name.toLowerCase()))options.push({value:a.name,label:a.label,icon:a.icon,app:{name:a.name,label:a.label}});
-  if(knownApps===null)options.push({value:'__loading',label:'Finding open apps…',disabled:true});
+function appOptions(current,withNone){
+  const options=withNone?[{value:'',label:'Don’t pin'}]:[];
+  if(current)options.push({value:appKey(current),label:current.label||current.name,icon:(library||[]).find(a=>appKey(a)===appKey(current))?.icon||'',app:current});
+  for(const a of library||[]){const value=appKey(a);if(!options.some(o=>o.value===value))options.push({value,label:a.label,icon:a.icon,app:{name:a.name,family:a.family,label:a.label}});}
+  if(library===null)options.push({value:'__loading',label:'Loading your apps…',disabled:true});
   return options;
+}
+// A picker over the app list; its options are read fresh each time, so they fill in once the list arrives.
+function appPicker(id,{current,withNone,onChange}){
+  pickers.set(id,{kind:'list',searchable:true,searchLabel:'Search apps',get options(){return appOptions(current,withNone);},onChange,onOpen:()=>{if(library===null||!libraryRequest)loadLibrary();}});
+}
+function composerAppPicker(){
+  const current=editing?state.notes.find(n=>n.id===editing)?.appBinding:null;
+  appPicker('note-app',{current,withNone:true,onChange:v=>{draft.app=v;}});
+  const label=pickers.get('note-app').options.find(o=>o.value===draft.app)?.label||'Don’t pin';
+  return `<button type="button" class="picker" id="note-app" data-picker="note-app" data-value="${e(draft.app)}" aria-haspopup="dialog" aria-expanded="false" aria-label="Pin to app"><span class="picker-value">${e(label)}</span>${chevron}</button>`;
+}
+// The card's pin button: unpinned, it opens the app list; pinned, it unpins.
+function cardPinButton(n){
+  if(n.appBinding)return ib('monitor','Unpin from '+appLabel(n),'unbind-note',`data-id="${n.id}" aria-pressed="true"`);
+  appPicker('pin-'+n.id,{current:null,withNone:false,onChange:value=>{const app=pickers.get('pin-'+n.id)?.options.find(o=>o.value===value)?.app;if(app)act('bind',{id:n.id,app}).then(label=>toast(`Pinned to ${label}. It shows only while that app is in front.`)).catch(()=>{});}});
+  return `<button class="icon-button" id="pin-btn-${e(n.id)}" data-picker="pin-${e(n.id)}" data-value="" title="Pin to an app" aria-label="Pin to an app" aria-haspopup="dialog" aria-expanded="false">${icon('monitor')}</button>`;
+}
+function refreshAppPickers(){
+  if(!openPicker?.config.searchable)return;
+  const {menu,button,config}=openPicker,list=menu.querySelector('.picker-options');if(!list)return;
+  list.innerHTML=listHTML(config,button.dataset.value);filterPicker(menu,menu.querySelector('.picker-search input')?.value||'');placePicker();
 }
 function countdown(end){const seconds=Math.max(0,Math.ceil((end-Date.now())/1000));return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;}
 let animating=false;
@@ -514,7 +561,7 @@ document.addEventListener('click',async event=>{
   let target=event.target.closest('button,[data-action="backdrop"]');
   if(!target&&pressed?.isConnected&&!pressed.disabled){const r=pressed.getBoundingClientRect(),pad=8;if(event.clientX>=r.left-pad&&event.clientX<=r.right+pad&&event.clientY>=r.top-pad&&event.clientY<=r.bottom+pad)target=pressed;}
   pressed=null;
-  if(noteMenu&&!event.target.closest('.note-menu')&&!['menu','bind-note'].includes(target?.dataset.action)){setMenu(null);if(!target)return;}
+  if(noteMenu&&!event.target.closest('.note-menu')&&target?.dataset.action!=='menu'){setMenu(null);if(!target)return;}
   if(!target)return;
   if(target.dataset.action==='backdrop'){if(event.target===target){const from=editing;closeComposer(editing).catch(()=>{}).then(()=>returnFocus(from));}return;}
   try{
@@ -535,8 +582,7 @@ document.addEventListener('click',async event=>{
       case 'release-ghosts':await act('releaseGhosts');toast('Ghost mode is off.');break;
       case 'unbind-note':await act('bind',{id,clear:true});break;
       case 'wake':await act('wake',{id});break;
-      case 'bind-note':if(state.notes.find(n=>n.id===id)?.appBinding)await act('bind',{id,clear:true});else setMenu(noteMenu==='pin'?null:'pin');break;
-      case 'pin-app':{const app=knownApps?.find(a=>a.name===target.dataset.app);setMenu(null);if(app)await act('bind',{id,app:{name:app.name,label:app.label}});break;}
+      case 'bind-note':if(state.notes.find(n=>n.id===id)?.appBinding)await act('bind',{id,clear:true});else await act('bind',{id});break;
       case 'edit-note':await act('page',{view:'board',command:{type:'edit',id:noteId}});break;
       case 'save':await saveNote();break;
       case 'cancel':{const from=editing;await closeComposer(editing).catch(()=>{});returnFocus(from);break;}
@@ -588,10 +634,20 @@ document.addEventListener('submit',async event=>{event.preventDefault();if(event
 document.addEventListener('keydown',event=>{
   if(openPicker&&pickerKey(event))return;
   if(event.key==='Tab'&&composing){const candidates=[...document.querySelectorAll('.composer button,.composer input,.composer select,.composer textarea')].filter(el=>!el.disabled&&el.offsetParent!==null);const first=candidates[0],last=candidates[candidates.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
-  if(event.key==='Escape'&&noteMenu){const opener=noteMenu==='pin'?'[data-action="bind-note"]':`[data-menu="${noteMenu}"]`;setMenu(null);$(opener)?.focus();return;}
+  if(event.key==='Escape'&&noteMenu){const opener=`[data-menu="${noteMenu}"]`;setMenu(null);$(opener)?.focus();return;}
   if(event.key==='Escape'){if(composing){const from=editing;closeComposer(editing).catch(()=>{}).then(()=>returnFocus(from));}else if(view!=='board'&&view!=='note')navigate('board');else if(view==='board')act('hide').catch(()=>{});}
   if(event.ctrlKey&&event.key==='Enter'&&composing){event.preventDefault();saveNote().catch(()=>{});}
   if(event.ctrlKey&&event.key.toLowerCase()==='z'&&!['INPUT','TEXTAREA'].includes(event.target.tagName)){event.preventDefault();act('undo').catch(()=>{});}
+});
+// A floating note's pin button names the app it will pin to (the one you were just in) as you point at it.
+async function namePinTarget(button){
+  const target=await act('foreground').catch(()=>null);
+  if(!target?.label||!button.isConnected||button.getAttribute('aria-pressed')!=='false')return;
+  button.title=`Pin to ${target.label}`;button.setAttribute('aria-label',`Pin to ${target.label}`);
+}
+for(const type of ['pointerover','focusin'])document.addEventListener(type,event=>{
+  if(view!=='note')return;const button=event.target.closest?.('[data-action="bind-note"]');
+  if(button&&!button.contains(event.relatedTarget))namePinTarget(button);
 });
 function setExpanded(value){
   clearTimeout(collapseTimer);

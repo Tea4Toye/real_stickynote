@@ -24,6 +24,9 @@ const windows = new Map(), noteWindows = new Map(), closingNotes = new Set();
 const shortcuts = {};
 const uiFile = path.join(__dirname, '../renderer/index.html');
 const iconFile = path.join(__dirname, '../../assets/icon.png');
+// On Windows the .ico (16 to 256 px) lets the tray and taskbar pick a sharp size for the display scaling.
+const windowsIcon = path.join(__dirname, '../../assets/icon.ico');
+const appIcon = process.platform==='win32' && fs.existsSync(windowsIcon) ? windowsIcon : iconFile;
 
 function snapshot() {
   return { ...store.state, runtime: { foreground: external, observerError, shortcuts, dataPath:app.getPath('userData'), warning:store.warning, microphone:nativeState.microphone, canUndo:undo.length>0 } };
@@ -54,7 +57,7 @@ function safeBounds(saved, width=330, height=310) {
 function createWindow(view, options={}) {
   const win = new BrowserWindow({
     width:500,height:740,minWidth:390,minHeight:500,show:false,frame:false,
-    backgroundColor:'#f0f1ef',autoHideMenuBar:true,icon:iconFile,
+    backgroundColor:'#f0f1ef',autoHideMenuBar:true,icon:appIcon,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}, ...options,
   });
   win.setMenu(null);
@@ -141,7 +144,7 @@ function applyNoteWindow(win,n) {
     ignoreMouse:ghost,opacity:ghost?settings.ghostOpacity:1,topmost:true,
   });
   let visible = !settings.hideAll;
-  if(n.appBinding) visible = visible && external?.name?.toLowerCase() === n.appBinding.name.toLowerCase();
+  if(n.appBinding) visible = visible && sameApp(n.appBinding, external);
   // Never show a note window before its first paint: Windows fills a transparent window shown early with white,
   // and with software rendering that white can stay behind the note as a box.
   if(visible && !win.isVisible() && win.painted) win.showInactive();
@@ -251,38 +254,72 @@ function runMaintenance() {
   if(store.state.settings.linkCatcher)captureLink();
 }
 
-// "Pin to an app": the apps with a window open right now, front-most first, each with its own icon.
-const hiddenApps=new Set(['explorer','applicationframehost','textinputhost','shellexperiencehost','startmenuexperiencehost','searchhost','lockapp','powershell','pwsh','cmd','conhost','electron','real sticky note']);
-const appIcons=new Map();
-async function openApps(){
-  const list=(await observer?.listApps())||[];const apps=[];
-  for(const a of list){
-    if(!a.name||a.pid===process.pid||hiddenApps.has(a.name.toLowerCase())||apps.some(x=>x.name.toLowerCase()===a.name.toLowerCase()))continue;
-    // Some apps describe themselves oddly (ChatGPT's file says "Codex"); a window titled like the exe wins.
-    const label=String(a.title).toLowerCase()===a.name.toLowerCase()?a.title:(a.label||a.name);
-    if(!a.icon&&a.path&&!appIcons.has(a.path)){try{appIcons.set(a.path,(await app.getFileIcon(a.path,{size:'normal'})).toDataURL());}catch{appIcons.set(a.path,'');}}
-    const iconUrl=typeof a.icon==='string'&&a.icon.startsWith('data:image/png;base64,')?a.icon:appIcons.get(a.path)||'';
-    apps.push({name:a.name,label:label.slice(0,60),icon:iconUrl});
-    if(apps.length>=10)break;
-  }
-  if(appIcons.size>64)appIcons.clear();
-  return apps;
+// App pinning. An app is known by its exe name ("chrome") and, for Store apps, its package family
+// ("5319275A.WhatsAppDesktop_…"); either one matching means it's the same app.
+const lower=value=>String(value||'').toLowerCase();
+function sameApp(a,b){
+  if(!a||!b)return false;
+  if(a.family&&b.family&&lower(a.family)===lower(b.family))return true;
+  return Boolean(a.name&&b.name&&lower(a.name)===lower(b.name));
 }
+const appKey=a=>a?(a.family?'pkg:'+lower(a.family):'exe:'+lower(a.name)):'';
 function appBinding(app){
-  if(!app||typeof app.name!=='string'||!app.name.trim())return null;
-  return {name:app.name.slice(0,260),label:typeof app.label==='string'&&app.label.trim()?app.label.slice(0,60):app.name.slice(0,60),offset:null};
+  if(!app||typeof app!=='object')return null;
+  const name=typeof app.name==='string'?app.name.trim().slice(0,260):'', family=typeof app.family==='string'?app.family.trim().slice(0,200):'';
+  if(!name&&!family)return null;
+  const label=typeof app.label==='string'&&app.label.trim()?app.label.trim().slice(0,60):(name||family).slice(0,60);
+  return {name,family,label,offset:null};
+}
+// Every installed app (the Start menu's All apps), for the board's "Pin to app" list. Listing takes the observer a
+// few seconds, so the list is saved next to the notes and refreshed in the background at most every ten minutes.
+const isOwnApp=a=>['real sticky note','electron'].includes(lower(a.name));
+let library=null, libraryLoad=null;
+const libraryFile=()=>path.join(app.getPath('userData'),'app-library.json');
+function readLibrary(){
+  if(library)return library;
+  try{const saved=JSON.parse(fs.readFileSync(libraryFile(),'utf8'));if(Array.isArray(saved.apps))library={apps:saved.apps,at:Number(saved.at)||0};}catch{}
+  return library;
+}
+function refreshLibrary(){
+  if(libraryLoad)return libraryLoad;
+  libraryLoad=(async()=>{
+    const list=await observer?.listLibrary();
+    if(Array.isArray(list)){
+      const apps=list.filter(a=>a&&typeof a.label==='string'&&(a.name||a.family)&&!isOwnApp(a)).map(a=>({label:a.label.slice(0,80),name:String(a.name||''),family:String(a.family||''),icon:typeof a.icon==='string'&&a.icon.startsWith('data:image/png;base64,')?a.icon:''})).sort((a,b)=>a.label.localeCompare(b.label));
+      library={apps,at:Date.now()};
+      try{fs.writeFileSync(libraryFile(),JSON.stringify(library));}catch{}
+    }
+    return readLibrary()?.apps||[];
+  })().finally(()=>{libraryLoad=null;});
+  return libraryLoad;
+}
+async function installedApps(){
+  const saved=readLibrary();
+  if(!saved)return refreshLibrary();
+  if(Date.now()-saved.at>10*60*1000)refreshLibrary().catch(()=>{});
+  return saved.apps;
+}
+// What the note's pin button pins to: the app you were in before clicking the note (its friendliest name).
+function appLabel(a){
+  if(!a)return '';
+  const listed=readLibrary()?.apps.find(x=>sameApp(x,a));
+  if(listed)return listed.label;
+  // Some apps describe themselves oddly (ChatGPT's file says "Codex"); a window titled like the exe wins.
+  if(a.title&&lower(a.title)===lower(a.name))return a.title;
+  return a.label||a.name||'';
 }
 
 async function action(type,payload,win) {
   const data=payload && typeof payload==='object' ? payload : {};
   switch(type){
-    case 'apps': return openApps();
+    case 'library': return installedApps();
+    case 'foreground': {if(!external)return null;const listed=readLibrary()?.apps.find(x=>sameApp(x,external));return {label:appLabel(external),icon:listed?.icon||''};}
     case 'create': {remember();const note=domain.scheduleNote(domain.createNote(data));if('app' in data)note.appBinding=appBinding(data.app);store.state.notes.unshift(note);persist();return note.id;}
     case 'update': {
       const n=findNote(data.id);if(n.status!=='active')throw new Error('Revive this note before editing.');remember();
       const input={...n,...data};const clean=domain.createNote(input);const wasScheduled=domain.isScheduled(n),oldDue=n.dueDate;
       for(const key of ['text','items','board','color','dueDate','repeat','private','ghost','floating'])n[key]=clean[key];
-      if('app' in data&&(data.app?.name||'').toLowerCase()!==(n.appBinding?.name||'').toLowerCase())n.appBinding=appBinding(data.app);
+      if('app' in data&&appKey(appBinding(data.app))!==appKey(n.appBinding))n.appBinding=appBinding(data.app);
       // Moving the date later keeps the note off screen until then; moving it to today brings a scheduled note back.
       if(n.dueDate!==oldDue){if(n.dueDate&&n.dueDate>domain.dayKey())Object.assign(n,domain.scheduleNote(n));else if(wasScheduled)Object.assign(n,domain.wakeNote(n));}
       n.updatedAt=new Date().toISOString();if(n.items.length&&domain.canComplete(n))finish(n);persist();return n.id;
@@ -298,7 +335,11 @@ async function action(type,payload,win) {
     case 'releaseGhosts': {releaseGhosts();return;}
     case 'private': {const n=findNote(data.id);n.private=!n.private;persist();return;}
     case 'ghost': {const n=findNote(data.id);n.ghost=!n.ghost;persist();return;}
-    case 'bind': {const n=findNote(data.id);if(data.clear)n.appBinding=null;else{if(!data.app?.name)throw new Error('Choose the app to pin this note to.');n.appBinding=appBinding(data.app);}persist();return;}
+    // From the board you pick an app from the list; from a floating note it's the app you were just in.
+    case 'bind': {const n=findNote(data.id);if(data.clear){n.appBinding=null;persist();return null;}
+      const binding=appBinding(data.app||(external&&{name:external.name,family:external.family,label:appLabel(external)}));
+      if(!binding)throw new Error('Click the app you want this note to stay with, then press pin again.');
+      n.appBinding=binding;persist();return binding.label;}
     case 'tuck': {const n=findNote(data.id);const noteWin=noteWindows.get(n.id);if(!noteWin)return;const tucked=Boolean(data.value&&n.appBinding&&store.state.settings.tuckAppNotes&&!domain.isSnoozed(n));if(noteWin.tucked===tucked)return;noteWin.tucked=tucked;changeWindowGeometry(noteWin,()=>noteWin.setSize(noteWin.fullWidth,tucked?56:noteWin.fullHeight));return;}
     case 'focus': {const n=findNote(data.id);const minutes=Number(data.minutes);if(!Number.isFinite(minutes)||minutes<1||minutes>180)throw new Error('Choose a focus time between 1 and 180 minutes.');n.focus={endAt:Date.now()+minutes*60000,durationMinutes:minutes,notified:false};persist();return;}
     case 'stopFocus': {findNote(data.id).focus=null;persist();return;}
@@ -390,7 +431,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
     if(!testMode&&!demoMode){if(app.isPackaged)app.setAsDefaultProtocolClient('realsticky');else app.setAsDefaultProtocolClient('realsticky',process.execPath,[path.resolve(process.argv[1])]);}
     ipcMain.handle('snapshot',event=>{if(!BrowserWindow.fromWebContents(event.sender))throw new Error('Unknown window.');return snapshot();});
     ipcMain.handle('action',async(event,type,payload)=>{try{const win=BrowserWindow.fromWebContents(event.sender);if(!win)throw new Error('Unknown window.');return {ok:true,value:await action(type,payload,win)};}catch(error){broadcast();return{ok:false,error:error.message};}});
-    if(fs.existsSync(iconFile)){tray=new Tray(nativeImage.createFromPath(iconFile).resize({width:20,height:20}));tray.on('click',toggleBoard);refreshTray();}
+    if(fs.existsSync(appIcon)){tray=new Tray(appIcon===windowsIcon?appIcon:nativeImage.createFromPath(iconFile).resize({width:20,height:20}));tray.on('click',toggleBoard);refreshTray();}
     for(const [key,callback]of [['Control+Shift+T',()=>showPage('board',{type:'new'})],['Control+Shift+Space',toggleBoard],['Control+Alt+G',releaseGhosts]])shortcuts[key]=globalShortcut.register(key,callback);
     observer=observeWindows(raw=>{
       const origin=screen.screenToDipPoint({x:Math.round(raw.x),y:Math.round(raw.y)});
@@ -403,16 +444,18 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
         // Own note/editor windows retain the previous app so editing doesn't hide the note.
         const own=update.pid===process.pid;
         const active=own?external:update;
-        if(n.appBinding && active?.name?.toLowerCase()===n.appBinding.name.toLowerCase() && !own){
+        if(n.appBinding && sameApp(n.appBinding,active) && !own){
           const offset=n.appBinding.offset || {x:active.width-win.getBounds().width-14,y:42};
           const bounds=safeBounds({...win.getBounds(),x:active.x+offset.x,y:active.y+offset.y});
           if(win.getBounds().x!==bounds.x||win.getBounds().y!==bounds.y)changeWindowGeometry(win,()=>win.setPosition(bounds.x,bounds.y));
         }
-        if(n.appBinding&&!own&&active?.name?.toLowerCase()!==n.appBinding.name.toLowerCase())win.hide();else applyNoteWindow(win,n);
+        if(n.appBinding&&!own&&!sameApp(n.appBinding,active))win.hide();else applyNoteWindow(win,n);
       }
       if(changed)broadcast();
     },message=>{observerError=message;broadcast();});
     runMaintenance();syncNotes();
+    // First run: list the installed apps quietly in the background, so "Pin to app" opens instantly later.
+    if(!testMode&&!readLibrary())setTimeout(()=>refreshLibrary().catch(()=>{}),8000).unref();
     const startUrl=process.argv.find(a=>a.startsWith('realsticky://'));if(startUrl)commandUrl(startUrl);
     if(!app.getLoginItemSettings().wasOpenedAtLogin || testMode)showPage(demoMode&&['wrap','settings','links'].includes(process.env.STICKY_DEMO_VIEW)?process.env.STICKY_DEMO_VIEW:'board');
     setInterval(runMaintenance,1000).unref();

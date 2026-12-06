@@ -111,12 +111,19 @@ card**. There is no tile behind it and no letterform.
 - **The board moves itself.** Holding its top bar or heading moves the window from JavaScript (`dragWindow` in the main
   process follows the real cursor). Windows' own title-bar drag (`-webkit-app-region: drag`) didn't move the board
   reliably, so it is kept only on floating notes. `npm run test:drag` covers it.
-- **You choose the app to pin to.** The note's pin button opens a sheet of the apps open right now, front-most
-  first, each with its own icon; the New note sheet has the same choice as "Pin to app". Never pin to "whatever was
-  used last": that is always the app you were just in. The list comes from `observer.exe` (`OpenApps`, icons included,
-  because Electron's `getFileIcon` returns a generic icon for many apps). `npm run test:pin` covers it.
+- **Pin to app works two ways.**
+  - On a floating note, the pin button pins to the app you were just in (the one behind the note), in one click.
+    Its tooltip names that app as you point at it.
+  - On the board (each card's pin button, and "Pin to app" in the note sheet), you choose from every installed app:
+    the Start menu's All apps list, with each app's own icon and a search box. Never offer only the apps that
+    happen to be open.
+  - An app is matched by its exe name, or by package family for Store apps (WhatsApp, Claude, Settings), so both kinds
+    work. `observer.exe` reports both for the app in front, and lists the installed apps (`BuildLibrary`; icons come
+    from the shell, because Electron's `getFileIcon` returns a generic icon for many apps). The list is saved as
+    `app-library.json` beside the notes and refreshed in the background. `npm run test:pin` covers all of it.
 - **Dev runs have their own taskbar ID** (`com.realstickynote.desktop.dev`). Sharing the installed app's ID grouped
-  `npm run demo` with it under one taskbar button showing electron.exe's logo.
+  `npm run demo` with the installed app under one taskbar button showing electron.exe's logo. A stray Start menu
+  shortcut carrying the app's ID (`Electron.lnk`) did the same: Windows takes the taskbar icon from it.
 - **Pressed shapes stay round**: pressed buttons squish to about 40% of their height in radius, never a hard box.
 
 ## Motion

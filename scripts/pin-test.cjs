@@ -1,7 +1,11 @@
-// Pin to an app: the note's pin button lists the apps open right now (with their icons) and pins to the one you pick,
-// and the New note sheet has the same choice. Run with: npm run test:pin (needs a couple of other apps open).
+// Pin to app.
+// - A floating note's pin button pins to the app you were just in (here: Character Map, opened by the test).
+// - On the board, the card's pin button and the note sheet's "Pin to app" field list every installed app, with
+//   icons and a search box.
+// Run with: npm run test:pin (opens and closes Character Map; the app list takes a few seconds the first time).
 const { _electron: electron, expect } = require('playwright/test');
 const assert = require('node:assert/strict');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -11,12 +15,15 @@ const { defaults } = require('../src/main/store.cjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sticky-pin-'));
 const shots = process.env.STICKY_SHOTS;
 const data = defaults();
-const note = createNote({ text: 'Reply to the design review', floating: true, bounds: { x: 120, y: 120, width: 340, height: 360 } });
-data.notes = [note];
+const floating = createNote({ text: 'Reply to the design review', floating: true, bounds: { x: 120, y: 120, width: 340, height: 360 } });
+const card = createNote({ text: 'Check the build log', floating: false });
+data.notes = [floating, card];
 fs.writeFileSync(path.join(dir, 'notes.json'), JSON.stringify(data));
-let app;
+let app, charmap;
 const state = page => page.evaluate(() => window.sticky.snapshot());
 const binding = async (page, id) => (await state(page)).notes.find(n => n.id === id).appBinding;
+const noteVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('view=note'))?.isVisible());
+const openMenu = '.picker-menu:not(.closing)';
 
 (async () => {
   try {
@@ -30,74 +37,101 @@ const binding = async (page, id) => (await state(page)).notes.find(n => n.id ===
     for (const page of [board, paper]) page.on('pageerror', error => errors.push(error.message));
     await paper.waitForSelector('#floating-paper');
 
-    // 1. The pin button opens a list of open apps instead of pinning to whatever was used last.
+    // 1. Floating note: open Character Map so it's the app you're in, then press the note's pin.
+    charmap = spawn('charmap.exe', [], { detached: false, stdio: 'ignore' });
+    await expect.poll(async () => (await state(board)).runtime.foreground?.name?.toLowerCase(), { timeout: 10000 }).toBe('charmap');
     const pin = paper.locator('[data-action="bind-note"]');
-    assert.equal(await pin.getAttribute('aria-label'), 'Pin to an app');
+    await pin.hover();
+    await expect.poll(() => pin.getAttribute('title')).toBe('Pin to Character Map');
     await pin.click();
-    await paper.waitForSelector('.note-menu.pin');
-    await expect.poll(() => paper.locator('.app-chip').count(), { timeout: 12000 }).toBeGreaterThan(1);
-    const apps = await paper.$$eval('.app-chip', chips => chips.map(c => ({ name: c.dataset.app, label: c.textContent.trim(), icon: Boolean(c.querySelector('img.app-icon')?.src.startsWith('data:image')) })));
-    console.log('Open apps offered:', apps.map(a => `${a.label} (${a.name})${a.icon ? '' : ' [no icon]'}`).join(', '));
-    assert.ok(apps.every(a => a.name && a.label), 'every app has a name and a label');
-    assert.ok(apps.filter(a => a.icon).length >= apps.length - 1, 'apps show their own icons');
-    for (const hidden of ['electron', 'explorer', 'applicationframehost', 'real sticky note']) assert.ok(!apps.some(a => a.name.toLowerCase() === hidden), `${hidden} is not offered`);
-    if (shots) { await paper.waitForTimeout(500); await paper.screenshot({ path: path.join(shots, 'pin-menu.png') }); }
+    await expect.poll(async () => (await binding(board, floating.id))?.name?.toLowerCase()).toBe('charmap');
+    assert.equal((await binding(board, floating.id)).label, 'Character Map');
+    await paper.waitForSelector('.note-tags >> text=Shows with Character Map');
+    assert.equal(await pin.getAttribute('aria-pressed'), 'true');
+    console.log('Floating note pinned to the app behind it: Character Map');
 
-    // 2. Picking an app that isn't the first one pins to exactly that app.
-    const chosen = apps[1];
-    await paper.locator(`.app-chip[data-app="${chosen.name}"]`).click();
-    await expect.poll(async () => (await binding(board, note.id))?.name).toBe(chosen.name);
-    assert.equal((await binding(board, note.id)).label, chosen.label);
-    await expect.poll(() => paper.locator('.note-menu').count()).toBe(0);
-    console.log(`Pinned to ${chosen.label}`);
+    // The pinned note shows while Character Map is in front and hides while another app is.
+    assert.equal(await noteVisible(), true);
+    const other = spawn('winver.exe', [], { stdio: 'ignore' });
+    await expect.poll(async () => (await state(board)).runtime.foreground?.name?.toLowerCase(), { timeout: 10000 }).toBe('winver');
+    await expect.poll(noteVisible, { timeout: 5000 }).toBe(false);
+    other.kill(); try { execFileSync('taskkill', ['/IM', 'winver.exe', '/F'], { stdio: 'ignore' }); } catch {}
+    charmap.kill(); charmap = null;
+    try { execFileSync('taskkill', ['/IM', 'charmap.exe', '/F'], { stdio: 'ignore' }); } catch {}
+    await paper.evaluate(() => window.sticky.action('bind', { id: new URLSearchParams(location.search).get('id'), clear: true }));
+    await expect.poll(() => binding(board, floating.id)).toBe(null);
 
-    // 3. The board card says where it's pinned, and its button unpins.
-    await board.waitForSelector(`[data-note="${note.id}"] [data-action="unbind-note"]`);
-    assert.equal(await board.locator(`[data-note="${note.id}"] [data-action="unbind-note"]`).getAttribute('aria-label'), `Unpin from ${chosen.label}`);
-    await board.locator(`[data-note="${note.id}"] [data-action="unbind-note"]`).click();
-    await expect.poll(() => binding(board, note.id)).toBe(null);
-
-    // 4. Escape closes the list and gives focus back to the pin button.
-    await paper.bringToFront();
-    await pin.click();
-    await paper.waitForSelector('.note-menu.pin');
-    await paper.keyboard.press('Escape');
-    await expect.poll(() => paper.locator('.note-menu').count()).toBe(0);
-    assert.equal(await paper.evaluate(() => document.activeElement?.dataset.action), 'bind-note');
-
-    // 5. New note: the "Pin to app" field lists the same apps; the chosen one is saved with the note.
+    // 2. Board card: the pin button opens every installed app, searchable, with icons.
     await board.bringToFront();
+    const cardPin = board.locator(`[data-note="${card.id}"] [data-picker="pin-${card.id}"]`);
+    await cardPin.click();
+    await board.waitForSelector(`${openMenu} .picker-search input`);
+    assert.equal(await board.evaluate(() => document.activeElement?.closest('.picker-search') !== null), true, 'search box has focus');
+    await expect.poll(() => board.locator(`${openMenu} [data-pick]`).count(), { timeout: 45000 }).toBeGreaterThan(30);
+    const apps = await board.$$eval(`${'.picker-menu:not(.closing)'} [data-pick]`, els => els.map(el => ({ value: el.dataset.pick, label: el.textContent.trim(), icon: Boolean(el.querySelector('img.app-icon')) })));
+    console.log(`App list: ${apps.length} apps, ${apps.filter(a => a.icon).length} with icons; e.g. ${apps.slice(0, 6).map(a => a.label).join(', ')}`);
+    assert.ok(apps.filter(a => a.icon).length >= apps.length * 0.9, 'nearly every app has its icon');
+    assert.ok(apps.some(a => a.value.startsWith('pkg:')), 'Store apps are listed');
+    assert.ok(!apps.some(a => /real sticky note|^uninstall/i.test(a.label)), 'no own app or uninstallers');
+    const sorted = apps.map(a => a.label.toLowerCase());
+    assert.deepEqual(sorted, [...sorted].sort((a, b) => a.localeCompare(b)), 'A to Z');
+    if (shots) { await board.waitForTimeout(400); await board.screenshot({ path: path.join(shots, 'pin-card-list.png') }); }
+
+    // Typing filters; Enter picks the first match.
+    await board.keyboard.type('character');
+    // Count what's actually on screen, not just what's flagged hidden.
+    const matches = await board.$$eval(`${openMenu} [data-pick]`, els => els.filter(el => el.getClientRects().length > 0).map(el => el.textContent.trim()));
+    assert.deepEqual(matches, ['Character Map']);
+    if (shots) await board.screenshot({ path: path.join(shots, 'pin-card-search.png') });
+    await board.keyboard.press('Enter');
+    await expect.poll(async () => (await binding(board, card.id))?.name?.toLowerCase()).toBe('charmap');
+    await board.waitForSelector(`[data-note="${card.id}"] [data-action="unbind-note"]`);
+    await board.locator(`[data-note="${card.id}"] [data-action="unbind-note"]`).click();
+    await expect.poll(() => binding(board, card.id)).toBe(null);
+
+    // A search with no matches says so; arrows move from the search box into the list and back.
+    await board.waitForSelector(`[data-note="${card.id}"] [data-picker="pin-${card.id}"]`);
+    await board.locator(`[data-note="${card.id}"] [data-picker="pin-${card.id}"]`).click();
+    await board.waitForSelector(`${openMenu} .picker-search input`);
+    await board.keyboard.type('zzqqxx');
+    await board.waitForSelector(`${openMenu} .picker-empty`);
+    for (let i = 0; i < 6; i++) await board.keyboard.press('Backspace');
+    await board.keyboard.press('ArrowDown');
+    assert.ok(await board.evaluate(() => document.activeElement?.matches('[data-pick]')), 'ArrowDown enters the list');
+    await board.keyboard.type('g');
+    assert.ok(await board.evaluate(() => document.activeElement?.matches('.picker-search input')), 'typing returns to search');
+    await board.keyboard.press('Escape');
+    await expect.poll(() => board.locator(openMenu).count()).toBe(0);
+
+    // 3. New note: "Pin to app" uses the same searchable list; a Store app pins by its package.
     await board.locator('.fab').click();
     await board.waitForSelector('#note-title');
-    await board.fill('#note-title', 'Check the build log');
-    await expect.poll(async () => { await board.locator('#note-app').click(); const n = await board.locator('.picker-menu:not(.closing) [data-pick]').count(); await board.keyboard.press('Escape'); return n; }, { timeout: 5000 }).toBeGreaterThan(2);
+    await board.fill('#note-title', 'Reply on WhatsApp');
     await board.locator('#note-app').click();
-    const options = await board.$$eval('.picker-menu:not(.closing) [data-pick]', els => els.map(el => ({ value: el.dataset.pick, label: el.textContent.trim(), icon: Boolean(el.querySelector('img.app-icon')) })));
-    assert.equal(options[0].label, 'Don’t pin');
-    const target = options.find(o => o.value === chosen.name) || options[1];
-    assert.ok(target.icon, 'app options carry their icons');
-    if (shots) { await board.waitForTimeout(500); await board.screenshot({ path: path.join(shots, 'pin-composer.png') }); }
-    await board.locator(`.picker-menu:not(.closing) [data-pick="${target.value}"]`).click();
-    assert.equal(await board.locator('#note-app .picker-value').textContent(), target.label);
+    await board.waitForSelector(`${openMenu} .picker-search input`);
+    const store = apps.find(a => a.value.startsWith('pkg:'));
+    await board.keyboard.type(store.label);
+    await board.locator(`${openMenu} [data-pick="${store.value}"]`).click();
+    assert.equal(await board.locator('#note-app .picker-value').textContent(), store.label);
+    if (shots) await board.screenshot({ path: path.join(shots, 'pin-composer.png') });
     await board.locator('[data-action="save"]').click();
-    await expect.poll(async () => (await state(board)).notes.find(n => n.text === 'Check the build log')?.appBinding?.name).toBe(target.value);
-    const created = (await state(board)).notes.find(n => n.text === 'Check the build log');
+    await expect.poll(async () => (await state(board)).notes.find(n => n.text === 'Reply on WhatsApp')?.appBinding?.family?.toLowerCase()).toBe(store.value.slice(4));
+    const created = (await state(board)).notes.find(n => n.text === 'Reply on WhatsApp');
+    console.log(`New note pinned to ${created.appBinding.label} (${created.appBinding.family})`);
 
-    // 6. Editing shows the current pin and can remove it.
+    // 4. Editing shows the pin and can remove it.
     await expect.poll(() => board.locator('.composer').count()).toBe(0);
-    await board.waitForSelector(`[data-note="${created.id}"] .card-content`);
-    await board.waitForTimeout(600);
+    await board.waitForTimeout(400);
     await board.locator(`[data-note="${created.id}"] .card-content`).click();
     await board.waitForSelector('#note-app');
     assert.equal(await board.locator('#note-app .picker-value').textContent(), created.appBinding.label);
     await board.locator('#note-app').click();
-    await board.locator('.picker-menu:not(.closing) [data-pick=""]').click();
+    await board.locator(`${openMenu} [data-pick=""]`).click();
     await board.locator('[data-action="save"]').click();
     await expect.poll(() => binding(board, created.id)).toBe(null);
 
-    // 7. A note saved without choosing stays unpinned.
+    // 5. A note saved without choosing stays unpinned.
     await expect.poll(() => board.locator('.composer').count()).toBe(0);
-    await board.waitForTimeout(400);
     await board.locator('.fab').click();
     await board.waitForSelector('#note-title');
     await board.fill('#note-title', 'Unpinned errand');
@@ -109,6 +143,7 @@ const binding = async (page, id) => (await state(page)).notes.find(n => n.id ===
   } catch (error) {
     console.error(error); process.exitCode = 1;
   } finally {
+    if (charmap) { charmap.kill(); try { execFileSync('taskkill', ['/IM', 'charmap.exe', '/F'], { stdio: 'ignore' }); } catch {} }
     await app?.close().catch(() => {});
     fs.rmSync(dir, { recursive: true, force: true });
   }

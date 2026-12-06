@@ -831,12 +831,19 @@ html[data-vt="push"]::view-transition-new(brand-mark), html[data-vt="pop"]::view
 .note-window .menu-chip { background: color-mix(in oklab, var(--paper), #fff 35%); }
 @media (hover: hover) and (pointer: fine) { .menu-chip:hover { background: var(--paper, var(--surface-tonal-2)); } }
 .snooze-status { display: inline-flex; align-items: center; gap: 5px; }
-/* Pin to an app: one row per open app, with the app's own icon */
-.note-menu-apps { display: flex; flex-direction: column; gap: 6px; }
-.menu-chip.app-chip { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 10px; text-align: left; min-width: 0; }
-.app-chip > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Pin to app: every installed app with its own icon, under a search box */
 .app-icon { width: 20px; height: 20px; flex-shrink: 0; display: inline-grid; place-items: center; object-fit: contain; }
-.menu-empty { font-size: 12px; color: var(--muted); padding: 6px 2px; }
+.picker-menu.searchable { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.picker-options { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; min-height: 0; flex: 1; }
+.picker-search {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0; height: 40px; padding: 0 12px;
+  border-radius: var(--r-full); background: var(--surface-tonal); color: var(--muted);
+}
+.picker-search:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }
+.picker-search input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--ink); font: inherit; font-size: 13px; outline: none; }
+.picker-search input::placeholder { color: var(--muted); }
+.picker-options [hidden] { display: none; }
+.picker-empty { margin: 0; padding: 14px 12px; font-size: 12.5px; color: var(--muted); }
 .select-field.wide { grid-column: 1 / -1; }
 .picker-option > span:not(.app-icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-option.muted { color: var(--muted); font-weight: 500; cursor: default; }
