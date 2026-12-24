@@ -8,11 +8,16 @@ const { observeWindows } = require('./windows.cjs');
 const { applyNativeState } = require('./note-presentation.cjs');
 
 const testMode = process.env.STICKY_TEST === '1';
+// The maker's tip page. The app only opens this one address, and only when someone clicks a coffee button.
+const SUPPORT_URL = 'https://ko-fi.com/teastudio'; // Tea Studio's Ko-fi page: the one place to change the tip link in the app.
+let supportOpened = 0;
+// The Microsoft Store copy: Windows owns its startup switch, link handler, taskbar identity and data folder.
+const storeBuild = Boolean(process.windowsStore) || (testMode && process.env.STICKY_STORE === '1');
 const demoMode = process.env.STICKY_DEMO === '1'; // npm run demo: sample data, leaves the installed app's link handler alone
 if (process.env.STICKY_DATA_DIR) app.setPath('userData', path.resolve(process.env.STICKY_DATA_DIR));
 // Dev and demo runs get their own taskbar identity: sharing the installed app's would group them under one
 // taskbar button, which then shows electron.exe's logo instead of the sticky-note icon.
-app.setAppUserModelId(app.isPackaged?'com.realstickynote.desktop':'com.realstickynote.desktop.dev');
+if(!process.windowsStore)app.setAppUserModelId(app.isPackaged?'com.realstickynote.desktop':'com.realstickynote.desktop.dev');
 // Memory: software rendering avoids a 200-300 MB GPU process (the windows are small and mostly still), and
 // process-per-site lets the board and every floating note share one renderer instead of one process each.
 if(process.env.STICKY_GPU!=='1')app.disableHardwareAcceleration();
@@ -29,7 +34,7 @@ const windowsIcon = path.join(__dirname, '../../assets/icon.ico');
 const appIcon = process.platform==='win32' && fs.existsSync(windowsIcon) ? windowsIcon : iconFile;
 
 function snapshot() {
-  return { ...store.state, runtime: { foreground: external, observerError, shortcuts, dataPath:app.getPath('userData'), warning:store.warning, microphone:nativeState.microphone, canUndo:undo.length>0 } };
+  return { ...store.state, runtime: { foreground: external, observerError, shortcuts, dataPath:app.getPath('userData'), version:app.getVersion(), store:storeBuild, warning:store.warning, microphone:nativeState.microphone, canUndo:undo.length>0, supportUrl:SUPPORT_URL, supportOpened } };
 }
 function broadcast() {
   const data = snapshot();
@@ -197,10 +202,19 @@ function refreshTray() {
     {label:'Hide floating notes',type:'checkbox',checked:store.state.settings.hideAll,click:()=>{store.state.settings.hideAll=!store.state.settings.hideAll;persist();}},
     {label:'Hide notes from screen capture',type:'checkbox',checked:store.state.settings.protectCapture,click:()=>{store.state.settings.protectCapture=!store.state.settings.protectCapture;persist();}},
     {label:'Turn off ghost mode',click:releaseGhosts},
-    {label:'Settings',click:()=>showPage('settings')}, {type:'separator'},
+    {label:'Settings',click:()=>showPage('settings')},
+    {label:'Buy the maker a coffee',click:()=>{openSupport();broadcast();}}, {type:'separator'},
     {label:'Quit Real Sticky Note',click:()=>{quitting=true;app.quit();}},
   ]));
 }
+// A Store app's roaming folder is redirected into its package folder, which File Explorer has to be pointed at directly.
+function dataFolder(){
+  const plain=app.getPath('userData');if(!process.windowsStore)return plain;
+  const family=/WindowsApps[\\/]([^\\/_]+)_[^\\/]*__([a-z0-9]+)[\\/]/i.exec(process.execPath);
+  const packaged=family&&path.join(process.env.LOCALAPPDATA||'','Packages',`${family[1]}_${family[2]}`,'LocalCache','Roaming',path.basename(plain));
+  return packaged&&fs.existsSync(packaged)?packaged:plain;
+}
+function openSupport(){supportOpened++;if(!testMode)shell.openExternal(SUPPORT_URL);}
 function releaseGhosts(){for(const n of store.state.notes)n.ghost=false;persist();}
 function finish(n) {
   const completed=domain.completeNote(n);
@@ -349,7 +363,7 @@ async function action(type,payload,win) {
       if(catcherJustEnabled)lastClipboard=await clipboard.readText();
       store.state.settings=merged;
       lastBurnCheck=0;
-      if(!testMode && process.platform==='win32')app.setLoginItemSettings({openAtLogin:merged.launchAtLogin,path:app.getPath('exe')});
+      if(!testMode && !storeBuild && process.platform==='win32')app.setLoginItemSettings({openAtLogin:merged.launchAtLogin,path:app.getPath('exe')});
       persist();return;
     }
     case 'wrap': {if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw new Error('Choose a valid date.');const existing=store.state.wraps[data.date]||{};for(const key of ['journal','win','tomorrow','mood'])if(typeof data[key]==='string')existing[key]=data[key].slice(0,20000);store.state.wraps[data.date]=existing;persist();return;}
@@ -392,7 +406,14 @@ async function action(type,payload,win) {
         win.dragTimer=setInterval(win.dragStep,8);win.dragLimit=setTimeout(stop,120000);
       }else{if(win.dragTimer)win.dragStep();stop();}
       return;}
-    case 'dataFolder': {await shell.openPath(app.getPath('userData'));return;}
+    case 'support': {
+      // answer: the one-time coffee note was answered (either button), so it never shows again.
+      if(data?.answer){store.state.settings.supportAsked=true;persist();}
+      if(data?.open){openSupport();broadcast();}
+      return;
+    }
+    case 'dataFolder': {await shell.openPath(dataFolder());return;}
+    case 'startupSettings': {if(!testMode)await shell.openExternal('ms-settings:startupapps');return;}
     case 'export': {
       const target=testMode?{filePath:path.join(app.getPath('userData'),'export.json')}:await dialog.showSaveDialog(win,{defaultPath:'Real Sticky Note backup.json',filters:[{name:'JSON backup',extensions:['json']}]});
       if(target.filePath){fs.writeFileSync(target.filePath,JSON.stringify(store.state,null,2));return target.filePath;}return null;
@@ -428,7 +449,8 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
   app.on('open-url',(event,url)=>{event.preventDefault();if(store)commandUrl(url);});
   app.whenReady().then(()=>{
     store=new Store(app.getPath('userData'));
-    if(!testMode&&!demoMode){if(app.isPackaged)app.setAsDefaultProtocolClient('realsticky');else app.setAsDefaultProtocolClient('realsticky',process.execPath,[path.resolve(process.argv[1])]);}
+    if(!store.state.settings.firstUsedAt){store.state.settings.firstUsedAt=new Date().toISOString();store.save();}
+    if(!testMode&&!demoMode&&!storeBuild){if(app.isPackaged)app.setAsDefaultProtocolClient('realsticky');else app.setAsDefaultProtocolClient('realsticky',process.execPath,[path.resolve(process.argv[1])]);}
     ipcMain.handle('snapshot',event=>{if(!BrowserWindow.fromWebContents(event.sender))throw new Error('Unknown window.');return snapshot();});
     ipcMain.handle('action',async(event,type,payload)=>{try{const win=BrowserWindow.fromWebContents(event.sender);if(!win)throw new Error('Unknown window.');return {ok:true,value:await action(type,payload,win)};}catch(error){broadcast();return{ok:false,error:error.message};}});
     if(fs.existsSync(appIcon)){tray=new Tray(appIcon===windowsIcon?appIcon:nativeImage.createFromPath(iconFile).resize({width:20,height:20}));tray.on('click',toggleBoard);refreshTray();}

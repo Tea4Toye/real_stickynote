@@ -121,6 +121,9 @@ card**. There is no tile behind it and no letterform.
     work. `observer.exe` reports both for the app in front, and lists the installed apps (`BuildLibrary`; icons come
     from the shell, because Electron's `getFileIcon` returns a generic icon for many apps). The list is saved as
     `app-library.json` beside the notes and refreshed in the background. `npm run test:pin` covers all of it.
+- **Asking for support stays quiet.** The coffee link sits in the board's foot line and in Settings, and the tray has
+  one item. The board shows one coffee note, once, after seven days and five crushed notes; either answer hides it for
+  good. Never on a floating note, never a modal, never a badge. `npm run test:support` covers it.
 - **Dev runs have their own taskbar ID** (`com.realstickynote.desktop.dev`). Sharing the installed app's ID grouped
   `npm run demo` with the installed app under one taskbar button showing electron.exe's logo. A stray Start menu
   shortcut carrying the app's ID (`Electron.lnk`) did the same: Windows takes the taskbar icon from it.
@@ -232,4 +235,4 @@ lists of what the app doesn't do, no slogan stacks.
 3. Motion uses the right spring, comes from its origin, has nothing running while idle, and handles reduced motion.
 4. Text contrast is at least 4.5:1 and focus rings are visible.
 5. The change works at the minimum window width (414px).
-6. Run `npm test`, `npm run test:desktop`, `npm run test:edges`, `npm run test:windows`, `npm run test:snooze`, `npm run test:drag`, `npm run test:segments` and `npm run test:pin`.
+6. Run `npm test`, `npm run test:desktop`, `npm run test:edges`, `npm run test:windows`, `npm run test:snooze`, `npm run test:drag`, `npm run test:segments`, `npm run test:pin` and `npm run test:support`.

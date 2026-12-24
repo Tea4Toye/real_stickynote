@@ -33,3 +33,7 @@ Final artifact hashes and sizes are recorded in `release/SHA256SUMS.txt` after t
 The original desktop and edge suites were rerun after the update. New tests cover native size stability over 20 rapid and four delayed app-tab cycles, snooze persistence and actual expiry, Wake now, partial-checklist preservation, focus preservation, visible ghost exit, stable DOM identity, and no redundant native opacity/click-through updates. See window-regressions.md for reproduction and fixes.
 
 All four desktop suites also passed against the packaged 0.2.0 executable: desktop, edges, windows, and snooze. The unit suite includes reading and resaving an old note file without changing its text, checked items, focus session, or app binding. Live system clipboard access remains unavailable in the execution session; injected ClipboardItem input was still used for that part of the edge suite.
+
+## Version 0.3.0
+
+Unit tests and every desktop suite pass: support, windows, snooze, desktop, edges, segments, drag, and pin. The desktop, edges, windows, and snooze suites ran against the packaged executable; the others run from source. `test:pin` switches to Character Map with Alt held, because Windows otherwise keeps the app in use in front and the test never reaches its first check. The Store package is unsigned until Microsoft signs it, so it was built and inspected here but not installed.

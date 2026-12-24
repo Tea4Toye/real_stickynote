@@ -1,8 +1,8 @@
 {
   "name": "real-sticky-note",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Persistent Windows sticky notes with checklists, a daily board, and paper rituals.",
-  "author": "Real Sticky Note",
+  "author": "Tea Studio",
   "private": true,
   "main": "src/main/index.cjs",
   "scripts": {
@@ -16,13 +16,17 @@
     "test:drag": "node scripts/drag-test.cjs",
     "test:segments": "node scripts/segment-test.cjs",
     "test:pin": "node scripts/pin-test.cjs",
+    "test:support": "node scripts/support-test.cjs",
     "prebuild": "node scripts/build-observer.cjs --force",
     "build": "electron-builder --win nsis --x64",
     "prepack": "node scripts/build-observer.cjs --force",
     "pack": "electron-builder --win --dir --x64",
     "logo": "electron scripts/make-logo.cjs --raster",
     "demo": "node scripts/demo.cjs",
-    "probe:memory": "node scripts/memory-probe.cjs"
+    "probe:memory": "node scripts/memory-probe.cjs",
+    "site:shots": "node scripts/site-shots.cjs",
+    "package:store": "electron-builder --win appx --x64",
+    "store:assets": "python scripts/store-assets.py"
   },
   "devDependencies": {
     "electron": "45.1.0",
@@ -57,7 +61,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "RealStickyNote-Setup.exe"
     },
     "protocols": [
       {
@@ -66,6 +71,25 @@
           "realsticky"
         ]
       }
-    ]
+    ],
+    "copyright": "© 2026 Tea Studio",
+    "appx": {
+      "identityName": "TeaStudio.RealStickyNote",
+      "publisher": "CN=7521E02B-2919-4923-A2B4-26BF9AA0088C",
+      "publisherDisplayName": "Tea Studio",
+      "applicationId": "RealStickyNote",
+      "displayName": "Real Sticky Note",
+      "backgroundColor": "transparent",
+      "languages": [
+        "en-US"
+      ],
+      "capabilities": [
+        "runFullTrust"
+      ],
+      "customExtensionsPath": "build/appx-extensions.xml",
+      "artifactName": "RealStickyNote-${version}-Store.${ext}",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0"
+    }
   }
 }

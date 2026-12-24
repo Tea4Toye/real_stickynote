@@ -6,7 +6,7 @@ A Windows desktop app for notes that stay in sight until the work is done. Each 
 
 ## Run the app
 
-Open `release/Real Sticky Note Setup 0.2.0.exe` to install for your Windows account. Or open `release/win-unpacked/Real Sticky Note.exe` directly. Keep the entire `win-unpacked` folder together. Windows 10/11 x64; no administrator access required. The installer is unsigned, so Windows may show a publisher warning.
+Get the installer from [real-sticky-note.vercel.app](https://real-sticky-note.vercel.app) or the [latest release](https://github.com/Tea4Toye/real_stickynote/releases/latest). If you built it yourself, run `release/RealStickyNote-Setup.exe`, or open `release/win-unpacked/Real Sticky Note.exe` directly. Keep the entire `win-unpacked` folder together. Windows 10/11 x64; no administrator access required. The installer is unsigned, so Windows may show a publisher warning.
 
 For development, with Node.js 24 installed:
 
@@ -35,7 +35,7 @@ To exit ghost mode without touching a click-through note, use the board's **Exit
 
 ### Updating an installed copy
 
-Quit the currently running app from its tray menu, then run the 0.2.0 installer over the existing installation. The app ID and local data format are unchanged, so your existing notes are retained. No uninstall is needed.
+Quit the currently running app from its tray menu, then run the new installer over the existing installation. The app ID and local data format are unchanged, so your existing notes are retained. No uninstall is needed.
 
 ### More tools
 
@@ -65,6 +65,21 @@ realsticky://focus?minutes=25&text=report
 realsticky://wrap
 realsticky://privacy?on=1
 ```
+
+### Support the maker
+
+Real Sticky Note is free. A **Support the maker** link at the foot of the board, a row in **Settings**, and a tray menu item open the maker's Ko-fi page in your browser. After a week of use and five crushed notes, the board shows one small coffee note; either answer hides it for good. Floating notes never show any of it. The Ko-fi address is `SUPPORT_URL` in `src/main/index.cjs` (and the links in `site/index.html`).
+
+## Website
+
+`site/` is the public page, live at [real-sticky-note.vercel.app](https://real-sticky-note.vercel.app). It is static, with no build step (`index.html`, `styles.css`, `main.js`, `crumple.js`, `img/`). Its Download buttons fetch `RealStickyNote-Setup.exe` from this repository's latest GitHub release, so every release must carry a file with that exact name.
+
+- `npm run site:shots` recaptures the app pictures, `node scripts/site-balls.mjs` renders the paper balls, and `python scripts/site-images.py` turns both into the WebP files in `site/img/`. Raw captures go to `site/shots/`, which is git-ignored.
+- `vercel deploy --prod` from the repository root publishes it (`vercel.json`, `.vercelignore`).
+
+## Microsoft Store
+
+`npm run package:store` builds `release/RealStickyNote-<version>-Store.appx` with the identity reserved in Partner Center. It is unsigned on purpose: the Store signs it. `npm run store:assets` redraws the tiles in `build/appx/` and the listing art in `release/store/`. In the Store build, start-up is handled by Windows' own start-up setting.
 
 ## Storage and privacy
 

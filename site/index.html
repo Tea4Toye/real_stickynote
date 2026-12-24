@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Real Sticky Note: sticky notes for your Windows desktop</title>
+<meta name="description" content="A free Windows app for sticky notes and checklists that float over your work until they’re done. Tick the last box and the note crumples away.">
+<meta name="theme-color" content="#f6f3ec">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://real-sticky-note.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://real-sticky-note.vercel.app/">
+<meta property="og:site_name" content="Real Sticky Note">
+<meta property="og:title" content="Sticky notes that stay in sight until they’re done">
+<meta property="og:description" content="Free sticky notes and checklists that float over your work, then crumple away. For Windows 10 and 11.">
+<meta property="og:image" content="https://real-sticky-note.vercel.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Real Sticky Note board with handwritten pastel notes, and two notes floating beside it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://real-sticky-note.vercel.app/share.jpg">
+<link rel="preload" as="image" href="img/board.webp">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M11.625 15.513q-.175-.063-.325-.213l-3.6-3.6q-.3-.3-.288-.7t.288-.7q.3-.3.713-.312t.712.287L11 12.15V5q0-.425.288-.712T12 4t.713.288T13 5v7.15l1.875-1.875q.3-.3.713-.288t.712.313q.275.3.288.7t-.288.7l-3.6 3.6q-.15.15-.325.213t-.375.062t-.375-.062M6 20q-.825 0-1.412-.587T4 18v-2q0-.425.288-.712T5 15t.713.288T6 16v2h12v-2q0-.425.288-.712T19 15t.713.288T20 16v2q0 .825-.587 1.413T18 20z"/></symbol>
+<symbol id="i-coffee" viewBox="0 0 24 24"><path d="M4 21q-.425 0-.712-.288T3 20t.288-.712T4 19h14q.425 0 .713.288T19 20t-.288.713T18 21zm4-4q-1.65 0-2.825-1.175T4 13V5q0-.825.588-1.412T6 3h12.5q1.45 0 2.475 1.025T22 6.5t-1.025 2.475T18.5 10H18v3q0 1.65-1.175 2.825T14 17zm0-2h6q.825 0 1.413-.587T16 13V5H6v8q0 .825.588 1.413T8 15m10-7h.5q.625 0 1.063-.437T20 6.5t-.437-1.062T18.5 5H18zM8 15H6h10z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m9.55 15.15l8.475-8.475q.3-.3.7-.3t.7.3t.3.713t-.3.712l-9.175 9.2q-.3.3-.7.3t-.7-.3L4.55 13q-.3-.3-.288-.712t.313-.713t.713-.3t.712.3z"/></symbol>
+<symbol id="i-snooze" viewBox="0 0 24 24"><path d="m11.7 14.15l2.675-3q.025-.025.125-.35v-.4q0-.325-.212-.537t-.538-.213h-3.5q-.325 0-.537.213T9.5 10.4t.213.538t.537.212h2.1L9.625 14.2q-.025.025-.125.35v.35q0 .325.213.538t.537.212h3.5q.325 0 .538-.213t.212-.537t-.213-.537t-.537-.213zm-3.212 7.138q-1.638-.713-2.85-1.925t-1.925-2.85T3 13t.713-3.512t1.924-2.85t2.85-1.925T12 4t3.513.713t2.85 1.925t1.925 2.85T21 13t-.712 3.513t-1.925 2.85t-2.85 1.925T12 22t-3.512-.712M2.05 7.3q-.275-.275-.275-.7t.275-.7L4.9 3.05q.275-.275.7-.275t.7.275t.275.7t-.275.7L3.45 7.3q-.275.275-.7.275t-.7-.275m19.9 0q-.275.275-.7.275t-.7-.275L17.7 4.45q-.275-.275-.275-.7t.275-.7t.7-.275t.7.275l2.85 2.85q.275.275.275.7t-.275.7M12 20q2.925 0 4.963-2.037T19 13t-2.037-4.962T12 6T7.038 8.038T5 13t2.038 4.963T12 20"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 22q-.825 0-1.412-.587T4 20V10q0-.825.588-1.412T6 8h1V6q0-2.075 1.463-3.537T12 1t3.538 1.463T17 6v2h1q.825 0 1.413.588T20 10v10q0 .825-.587 1.413T18 22zm0-2h12V10H6zm7.413-3.588Q14 15.826 14 15t-.587-1.412T12 13t-1.412.588T10 15t.588 1.413T12 17t1.413-.587M9 8h6V6q0-1.25-.875-2.125T12 3t-2.125.875T9 6zM6 20V10z"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><path d="M10 19v-2H4q-.825 0-1.412-.587T2 15V5q0-.825.588-1.412T4 3h16q.825 0 1.413.588T22 5v10q0 .825-.587 1.413T20 17h-6v2h1q.425 0 .713.288T16 20t-.288.713T15 21H9q-.425 0-.712-.288T8 20t.288-.712T9 19zm-6-4h16V5H4zm0 0V5z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 13H6q-.425 0-.712-.288T5 12t.288-.712T6 11h5V6q0-.425.288-.712T12 5t.713.288T13 6v5h5q.425 0 .713.288T19 12t-.288.713T18 13h-5v5q0 .425-.288.713T12 19t-.712-.288T11 18z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 19q-.425 0-.712-.288T7 18t.288-.712T8 17h6.1q1.575 0 2.738-1T18 13.5T16.838 11T14.1 10H7.8l1.9 1.9q.275.275.275.7t-.275.7t-.7.275t-.7-.275L4.7 9.7q-.15-.15-.213-.325T4.426 9t.063-.375T4.7 8.3l3.6-3.6q.275-.275.7-.275t.7.275t.275.7t-.275.7L7.8 8h6.3q2.425 0 4.163 1.575T20 13.5t-1.737 3.925T14.1 19z"/></symbol>
+<symbol id="app-chrome" viewBox="0 0 256 256"><path fill="#fff" d="M128.003 199.216c39.335 0 71.221-31.888 71.221-71.223S167.338 56.77 128.003 56.77S56.78 88.658 56.78 127.993s31.887 71.223 71.222 71.223"/><path fill="#229342" d="M35.89 92.997Q27.92 79.192 17.154 64.02a127.98 127.98 0 0 0 110.857 191.981q17.671-24.785 23.996-35.74q12.148-21.042 31.423-60.251v-.015a63.993 63.993 0 0 1-110.857.017Q46.395 111.19 35.89 92.998"/><path fill="#fbc116" d="M128.008 255.996A127.97 127.97 0 0 0 256 127.997A128 128 0 0 0 238.837 64q-36.372-3.585-53.686-3.585q-19.632 0-57.152 3.585l-.014.01a63.99 63.99 0 0 1 55.444 31.987a63.99 63.99 0 0 1-.001 64.01z"/><path fill="#1a73e8" d="M128.003 178.677c27.984 0 50.669-22.685 50.669-50.67s-22.685-50.67-50.67-50.67c-27.983 0-50.669 22.686-50.669 50.67s22.686 50.67 50.67 50.67"/><path fill="#e33b2e" d="M128.003 64.004H238.84a127.973 127.973 0 0 0-221.685.015l55.419 95.99l.015.008a63.993 63.993 0 0 1 55.415-96.014z"/></symbol>
+<symbol id="app-microsoft-teams" viewBox="0 0 256 239"><defs><linearGradient id="SVGCo9xpmZW" x1="17.372%" x2="82.628%" y1="-6.51%" y2="106.51%"><stop offset="0%" stop-color="#5a62c3"/><stop offset="50%" stop-color="#4d55bd"/><stop offset="100%" stop-color="#3940ab"/></linearGradient><path id="SVGhJCUgeMn" d="M136.93 64.476v12.8a32.7 32.7 0 0 1-5.953-.952a38.7 38.7 0 0 1-26.79-22.742h21.848c6.008.022 10.872 4.887 10.895 10.894"/></defs><path fill="#5059c9" d="M178.563 89.302h66.125c6.248 0 11.312 5.065 11.312 11.312v60.231c0 22.96-18.613 41.574-41.573 41.574h-.197c-22.96.003-41.576-18.607-41.579-41.568V95.215a5.91 5.91 0 0 1 5.912-5.913"/><circle cx="223.256" cy="50.605" r="26.791" fill="#5059c9"/><circle cx="139.907" cy="38.698" r="38.698" fill="#7b83eb"/><path fill="#7b83eb" d="M191.506 89.302H82.355c-6.173.153-11.056 5.276-10.913 11.449v68.697c-.862 37.044 28.445 67.785 65.488 68.692c37.043-.907 66.35-31.648 65.489-68.692v-68.697c.143-6.173-4.74-11.296-10.913-11.449"/><path d="M142.884 89.302v96.268a10.96 10.96 0 0 1-6.787 10.062c-1.3.55-2.697.833-4.108.833H76.68c-.774-1.965-1.488-3.93-2.084-5.953a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".1"/><path d="M136.93 89.302v102.222c0 1.411-.283 2.808-.833 4.108a10.96 10.96 0 0 1-10.062 6.787H79.48c-1.012-1.965-1.965-3.93-2.798-5.954a59 59 0 0 1-2.084-5.953a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".2"/><path d="M136.93 89.302v90.315c-.045 5.998-4.896 10.85-10.895 10.895H74.597a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".2"/><path d="M130.977 89.302v90.315c-.046 5.998-4.897 10.85-10.895 10.895H74.597a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".2"/><path d="M142.884 58.523v18.753c-1.012.06-1.965.12-2.977.12s-1.965-.06-2.977-.12a32.7 32.7 0 0 1-5.953-.952a38.7 38.7 0 0 1-26.791-22.742a33 33 0 0 1-1.905-5.954h29.708c6.007.023 10.872 4.887 10.895 10.895" opacity=".1"/><use href="#SVGhJCUgeMn" opacity=".2"/><use href="#SVGhJCUgeMn" opacity=".2"/><path d="M130.977 64.476v11.848a38.7 38.7 0 0 1-26.791-22.743h15.896c6.008.023 10.872 4.888 10.895 10.895" opacity=".2"/><path fill="url(#SVGCo9xpmZW)" d="M10.913 53.581h109.15c6.028 0 10.914 4.886 10.914 10.913v109.151c0 6.027-4.886 10.913-10.913 10.913H10.913C4.886 184.558 0 179.672 0 173.645V64.495C0 58.466 4.886 53.58 10.913 53.58"/><path fill="#fff" d="M94.208 95.125h-21.82v59.416H58.487V95.125H36.769V83.599h57.439z"/></symbol>
+<symbol id="app-figma" viewBox="0 0 256 384"><path fill="#0acf83" d="M64 384c35.328 0 64-28.672 64-64v-64H64c-35.328 0-64 28.672-64 64s28.672 64 64 64"/><path fill="#a259ff" d="M0 192c0-35.328 28.672-64 64-64h64v128H64c-35.328 0-64-28.672-64-64"/><path fill="#f24e1e" d="M0 64C0 28.672 28.672 0 64 0h64v128H64C28.672 128 0 99.328 0 64"/><path fill="#ff7262" d="M128 0h64c35.328 0 64 28.672 64 64s-28.672 64-64 64h-64z"/><path fill="#1abcfe" d="M256 192c0 35.328-28.672 64-64 64s-64-28.672-64-64s28.672-64 64-64s64 28.672 64 64"/></symbol>
+</svg>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-nav">
+  <nav class="nav-inner" aria-label="Main">
+    <a class="brand" href="#top"><img src="logo.svg" alt="" width="34" height="34"><span class="brand-name">Real Sticky Note</span></a>
+    <div class="nav-links">
+      <span class="nav-ind" aria-hidden="true"></span>
+      <a href="#how">How it works</a>
+      <a href="#board">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">Questions</a>
+    </div>
+    <a class="nav-cta" data-get href="https://github.com/Tea4Toye/real_stickynote/releases/latest/download/RealStickyNote-Setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></a>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 class="display" id="hero-title">Sticky notes that stay in sight until they’re done<span class="dot">.</span></h1>
+      <p class="lede">They float over your work. Tick the last box, and the note crumples away.</p>
+      <div class="hero-actions">
+        <a class="fab" id="hero-cta" data-get href="https://github.com/Tea4Toye/real_stickynote/releases/latest/download/RealStickyNote-Setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
+      </div>
+      <p class="meta-line">Free, for Windows 10 and 11. No account.</p>
+      <p class="meta-line" id="anyway" hidden><a class="text-link" href="https://github.com/Tea4Toye/real_stickynote/releases/latest/download/RealStickyNote-Setup.exe">Or get the Windows file here</a></p>
+    </div>
+    <div class="hero-art">
+      <div class="shot hero-board">
+        <img src="img/board.webp" width="525" height="942" fetchpriority="high" alt="The Real Sticky Note board: “Your day, on sticky notes”, with pastel notes in handwriting.">
+        <img class="after" src="img/board-after.webp" width="525" height="942" alt="" aria-hidden="true">
+      </div>
+      <img class="shot float-mint" src="img/note-plain.webp" width="347" height="257" alt="A mint floating note: “Call the dentist to move Thursday’s check-up”.">
+      <div class="shot live-note" id="live-note">
+        <img src="img/note-checklist.webp" width="347" height="344" alt="A yellow floating checklist, “Before Friday’s call”, with two of four items left.">
+        <button type="button" class="hot hot-check" style="left:5.8%;top:47.6%;width:88.5%;height:9.4%" role="checkbox" aria-checked="false" data-item="a" aria-label="Pull last month’s numbers"></button>
+        <button type="button" class="hot hot-check" style="left:5.8%;top:57.5%;width:88.5%;height:9.4%" role="checkbox" aria-checked="false" data-item="b" aria-label="Draft three questions for the client"></button>
+      </div>
+      <p class="hand-hint" id="live-hint" aria-live="polite"><span>Go on, tick the last two</span><svg viewBox="-6 0 64 152" aria-hidden="true"><path d="M44 146C2 132-6 40 40 10M24 8l17 1-5 16"/></svg></p>
+    </div>
+  </div>
+</section>
+
+<section class="sheet ruled" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 class="display" id="how-title">Write it. See it. Crush it<span class="dot">.</span></h2>
+    <ol class="steps" role="list">
+      <li>
+        <div class="step-media catch" id="catch">
+          <img class="composer" src="img/composer.webp" width="380" height="477" loading="lazy" alt="The New note sheet with a mint checklist, “Before the new site goes live”.">
+          <button class="bigkeys" type="button" aria-label="Press Ctrl, Shift and T"><span class="bigkey">Ctrl</span><span class="bigkey">Shift</span><span class="bigkey t">T</span></button>
+        </div>
+        <h3>Three keys, any app</h3>
+        <p>Write it down before it slips away.</p>
+      </li>
+      <li>
+        <div class="step-media keep">
+          <img class="shot" id="drag-note" src="img/note-second.webp" width="338" height="328" loading="lazy" draggable="false" tabindex="0" alt="A blue floating checklist, “Groceries for Saturday”. Drag it, or move it with the arrow keys.">
+        </div>
+        <h3>It floats on top</h3>
+        <p>Drag it wherever you like. Try this one.</p>
+      </li>
+      <li>
+        <div class="step-media pile" id="pile" role="img" aria-label="A heap of six crumpled paper notes.">
+          <img src="img/ball-orange.webp" alt="" style="--x:3%;--b:2.8cqw;--w:33%;--r:-22deg;--d:0">
+          <img src="img/ball-blue.webp" alt="" style="--x:33%;--b:0.0cqw;--w:35%;--r:14deg;--d:0">
+          <img src="img/ball-rose.webp" alt="" style="--x:66%;--b:3.8cqw;--w:31%;--r:-6deg;--d:0">
+          <img src="img/ball-lavender.webp" alt="" style="--x:18%;--b:24.7cqw;--w:29%;--r:-34deg;--d:1">
+          <img src="img/ball-mint.webp" alt="" style="--x:46%;--b:28.5cqw;--w:28%;--r:38deg;--d:2">
+          <img src="img/ball-yellow.webp" alt="" style="--x:25%;--b:50.3cqw;--w:31%;--r:9deg;--d:3">
+        </div>
+        <h3>Watch the pile grow</h3>
+        <p>Every finished note is kept.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sheet graph" id="board" aria-labelledby="board-title">
+  <div class="wrap board-grid">
+    <div class="board-copy">
+      <h2 class="display" id="board-title">Your whole day on one board<span class="dot">.</span></h2>
+      <p class="lede">This is the real thing. <span class="press">Click</span> the tabs and boards.</p>
+      <div class="board-say" aria-live="polite"><h3 id="say-title">Today</h3><p id="say-text">Everything you’re working on. The badge counts what’s left.</p></div>
+      <div class="papers" role="group" aria-label="Paper colours">
+        <button type="button" class="paper y" aria-label="Yellow" aria-pressed="false"></button><button type="button" class="paper r" aria-label="Rose" aria-pressed="false"></button><button type="button" class="paper o" aria-label="Orange" aria-pressed="false"></button><button type="button" class="paper m" aria-label="Mint" aria-pressed="false"></button><button type="button" class="paper b" aria-label="Blue" aria-pressed="true"></button><button type="button" class="paper l" aria-label="Lavender" aria-pressed="false"></button>
+        <span>Six papers to write on</span>
+      </div>
+    </div>
+    <div class="shot board-live" id="board-live">
+      <picture><source media="(max-width: 600px)" srcset="img/m-board.webp" width="416" height="763"><img src="img/board.webp" width="525" height="942" loading="lazy" alt="The app’s board, showing the Today tab."></picture>
+      <button type="button" class="hot hot-tab" style="--x:6.1%;--y:15.9%;--w:29.3%;--h:4.6%;--mx:8.7%;--my:24.3%;--mw:27.3%;--mh:4.5%" data-view="today" aria-pressed="true" aria-label="Today tab"></button><button type="button" class="hot hot-tab" style="--x:35.45%;--y:15.9%;--w:29.3%;--h:4.6%;--mx:36.4%;--my:24.3%;--mw:27.3%;--mh:4.5%" data-view="crushed" aria-pressed="false" aria-label="Crushed tab"></button><button type="button" class="hot hot-tab" style="--x:64.8%;--y:15.9%;--w:29.3%;--h:4.6%;--mx:64.2%;--my:24.3%;--mw:27.3%;--mh:4.5%" data-view="ashes" aria-pressed="false" aria-label="Ashes tab"></button><button type="button" class="hot hot-chip" style="--x:6.1%;--y:21.9%;--w:7.2%;--h:3.4%;--mx:7.7%;--my:31.1%;--mw:9.8%;--mh:4.2%" data-view="today" aria-pressed="true" aria-label="All board"></button><button type="button" class="hot hot-chip" style="--x:14.8%;--y:21.9%;--w:10.7%;--h:3.4%;--mx:18.7%;--my:31.1%;--mw:14%;--mh:4.2%" data-view="focus" aria-pressed="false" aria-label="Focus board"></button><button type="button" class="hot hot-chip" style="--x:26.7%;--y:21.9%;--w:10.7%;--h:3.4%;--mx:33.8%;--my:31.1%;--mw:13.5%;--mh:4.2%" data-view="work" aria-pressed="false" aria-label="Work board"></button><button type="button" class="hot hot-chip" style="--x:38.6%;--y:21.9%;--w:13.8%;--h:3.4%;--mx:48.5%;--my:31.1%;--mw:17.7%;--mh:4.2%" data-view="personal" aria-pressed="false" aria-label="Personal board"></button><button type="button" class="hot hot-chip" style="--x:53.4%;--y:21.9%;--w:10.4%;--h:3.4%;--mx:67.4%;--my:31.1%;--mw:13.3%;--mh:4.2%" data-view="ideas" aria-pressed="false" aria-label="Ideas board"></button><button type="button" class="hot hot-chip" style="--x:65%;--y:21.9%;--w:13%;--h:3.4%;--mx:7.7%;--my:36.1%;--mw:16.7%;--mh:4.2%" data-view="general" aria-pressed="false" aria-label="General board"></button><button type="button" class="hot hot-chip" style="--x:79%;--y:21.9%;--w:13.7%;--h:3.4%;--mx:25.6%;--my:36.1%;--mw:17.3%;--mh:4.2%" data-view="reading" aria-pressed="false" aria-label="Reading board"></button>
+    </div>
+  </div>
+</section>
+
+<section class="sheet desk" id="pin" aria-labelledby="pin-title">
+  <div class="wrap">
+    <div class="head-split">
+      <h2 class="display" id="pin-title">Notes that know where they belong<span class="dot">.</span></h2>
+      <p class="lede">Pin a note to an app. It appears when you open that app, and hides when you leave.</p>
+    </div>
+    <div class="desktop" id="desktop" data-app="chrome">
+      <svg class="hills" viewBox="0 0 1160 580" preserveAspectRatio="none" aria-hidden="true">
+        <defs><filter id="cut" x="-5%" y="-20%" width="110%" height="150%"><feDropShadow dx="0" dy="-6" stdDeviation="12" flood-color="#2a4a68" flood-opacity=".16"/></filter></defs>
+        <rect width="1160" height="580" fill="#d3e4f2"/>
+        <path filter="url(#cut)" fill="#c5daec" d="M0 210C220 90 420 170 640 250S980 330 1160 190V580H0z"/>
+        <path filter="url(#cut)" fill="#b6cfe5" d="M0 430C260 330 500 420 760 452S1040 420 1160 370V580H0z"/>
+      </svg>
+      <div class="win win-chrome" data-win="chrome" aria-hidden="true"><div class="win-bar"><svg class="app"><use href="#app-chrome"/></svg><b class="tab on">Flights to Lisbon</b><b class="tab">Rent, January</b><span class="ctl"></span></div><div class="win-body"><b class="addr">flights / lisbon</b><div class="page"><h4>Lisbon, one way</h4><div class="rows"><p><b>07:40</b><i></i><b>12:15</b><span>Direct</span></p><p><b>11:05</b><i></i><b>15:50</b><span>Direct</span></p><p><b>16:30</b><i class="stop"></i><b>23:10</b><span>1 stop</span></p></div></div></div></div>
+      <div class="win win-teams" data-win="teams" aria-hidden="true"><div class="win-bar"><svg class="app"><use href="#app-microsoft-teams"/></svg><b>Brand catch-up</b><span class="ctl"></span></div><div class="win-body call"><div class="tiles"><p class="r"><b>M</b><span>Maya</span></p><p class="y"><b>T</b><span>Tomi</span></p><p class="b"><b>J</b><span>Jonas</span></p><p class="o"><b>You</b><span>Muted</span></p></div><div class="callbar"><i></i><i></i><i></i><b>Leave</b></div></div></div>
+      <div class="win win-figma" data-win="figma" aria-hidden="true"><div class="win-bar"><svg class="app"><use href="#app-figma"/></svg><b>Pricing page</b><span class="ctl"></span></div><div class="win-body canvas"><div class="side"><b>Layers</b><span>Starter</span><span class="on">Studio</span><span>Team</span></div><div class="cards"><div><b>Starter</b><i></i><i></i></div><div class="mid"><b>Studio</b><i></i><i></i></div><div><b>Team</b><i></i><i></i></div></div></div></div>
+      <img class="shot pinned" data-note="chrome" src="img/pin-chrome.webp" width="338" height="297" loading="lazy" alt="A blue note pinned to Chrome: “Before I close these tabs”.">
+      <img class="shot pinned" data-note="teams" src="img/pin-teams.webp" width="338" height="244" loading="lazy" alt="A mint note pinned to Teams: “Ask Maya which logo we’re going with”.">
+      <img class="shot pinned" data-note="figma" src="img/pin-figma.webp" width="338" height="244" loading="lazy" alt="A lavender note pinned to Figma: “Round the corners on the pricing cards”.">
+      <div class="taskbar" role="group" aria-label="Switch app">
+        <button type="button" data-open="chrome" aria-pressed="true" aria-label="Chrome"><svg><use href="#app-chrome"/></svg></button>
+        <button type="button" data-open="teams" aria-pressed="false" aria-label="Teams"><svg><use href="#app-microsoft-teams"/></svg></button>
+        <button type="button" data-open="figma" aria-pressed="false" aria-label="Figma"><svg><use href="#app-figma"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet vellum" id="quiet" aria-labelledby="quiet-title">
+  <div class="wrap">
+    <h2 class="display" id="quiet-title">Out of the way, never out of mind<span class="dot">.</span></h2>
+    <div class="duo">
+      <div>
+        <div class="duo-stage ghost-stage" id="ghost">
+          <div class="doc" aria-hidden="true"><b>The year so far</b><div class="bars"><i class="b" style="--h:26%"></i><i class="m" style="--h:34%"></i><i class="y" style="--h:30%"></i><i class="o" style="--h:48%"></i><i class="r" style="--h:58%"></i><i class="b" style="--h:52%"></i><i class="m" style="--h:74%"></i><i class="y" style="--h:92%"></i></div></div>
+          <div class="shot ghost-note"><img src="img/ghost.webp" width="347" height="288" loading="lazy" alt="A see-through lavender note, “Talking points: budget, timeline, next steps”, with the page behind it showing through."><img class="solid" src="img/ghost-solid.webp" width="347" height="288" loading="lazy" alt="" aria-hidden="true"></div>
+          <button class="bigkey alt" type="button" id="alt" aria-label="Hold to make the note solid">Hold Alt</button>
+        </div>
+        <h3>Ghost it</h3>
+        <p>The note turns see-through and your clicks pass straight behind it. Hold Alt to use it again.</p>
+      </div>
+      <div>
+        <div class="duo-stage snooze-stage" id="nap">
+          <div class="shot nap-note"><img src="img/snooze.webp" width="349" height="381" loading="lazy" alt="A mint note with its Snooze menu open: 5 minutes to 3 hours."><button type="button" class="hot hot-snooze" style="left:8.6%;top:58.5%;width:26.5%;height:9.3%" data-nap="5 minutes" aria-label="Snooze for 5 minutes"></button><button type="button" class="hot hot-snooze" style="left:37.5%;top:58.5%;width:26%;height:9.3%" data-nap="15 minutes" aria-label="Snooze for 15 minutes"></button><button type="button" class="hot hot-snooze" style="left:65.9%;top:58.5%;width:25.5%;height:9.3%" data-nap="30 minutes" aria-label="Snooze for 30 minutes"></button><button type="button" class="hot hot-snooze" style="left:8.6%;top:69.3%;width:26.5%;height:9.3%" data-nap="1 hour" aria-label="Snooze for 1 hour"></button><button type="button" class="hot hot-snooze" style="left:37.5%;top:69.3%;width:26%;height:9.3%" data-nap="2 hours" aria-label="Snooze for 2 hours"></button><button type="button" class="hot hot-snooze" style="left:65.9%;top:69.3%;width:25.5%;height:9.3%" data-nap="3 hours" aria-label="Snooze for 3 hours"></button></div>
+          <p class="nap-shape" aria-live="polite" hidden><img src="img/snooze.webp" width="349" height="381" alt=""><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="left" cx="12" cy="12" r="9" pathLength="1"/></svg><span></span></p>
+        </div>
+        <h3>Snooze it</h3>
+        <p>Pick a time. It leaves you alone, then floats back on top.</p>
+      </div>
+    </div>
+    <p class="aside"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span><strong>Sharing your screen?</strong> Private notes ask Windows to keep them out of the picture. Some capture apps ignore that, so test yours first.</span></p>
+  </div>
+</section>
+
+<section class="sheet dusk" id="evening" aria-labelledby="eve-title">
+  <div class="wrap">
+    <h2 class="display" id="eve-title">Leave today’s notes in today<span class="dot">.</span></h2>
+    <div class="eve">
+      <div>
+        <div class="video-frame"><video class="autoplay" muted playsinline preload="none" width="970" height="764" poster="img/burn-mid.jpg" aria-label="Video: three leftover notes burn away from the bottom up with a glowing edge."><source src="img/burn.webm" type="video/webm"><source src="img/burn.mp4" type="video/mp4"></video></div>
+        <div class="eve-head"><h3>Let the leftovers burn</h3><button class="replay" type="button"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span>Burn again</span></button></div>
+        <p>Turn on Daily Burn, and plain notes from earlier days go up in flames at midnight. Want one back? It’s waiting in Ashes.</p>
+      </div>
+      <div class="eve-card">
+        <img class="share-card" src="img/share-card.webp" width="360" height="450" loading="lazy" alt="A Daily Wrap card: “Mission complete! 6 notes crushed today”, with focus minutes, streak and the win of the day.">
+        <h3>Then look what you did</h3>
+        <p>Daily Wrap turns your day into a card worth sharing.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet kraft" id="privacy" aria-labelledby="privacy-title">
+  <div class="wrap privacy-grid">
+    <div class="envelope" id="envelope" aria-hidden="true">
+      <svg class="env-back" viewBox="0 0 520 340"><path d="M22 0h476a22 22 0 0 1 22 22v296a22 22 0 0 1-22 22H22a22 22 0 0 1-22-22V22A22 22 0 0 1 22 0z"/></svg>
+      <img class="env-note" src="img/note-plain.webp" width="347" height="257" loading="lazy" alt="">
+      <svg class="env-front" viewBox="0 0 520 340"><path class="l" d="M0 22 246 160 0 330z"/><path class="r" d="M520 22 274 160l246 170z"/><path class="f" d="M8 336 236 140c15-11 33-11 48 0l228 196a22 22 0 0 1-14 4H22a22 22 0 0 1-14-4z"/></svg>
+      <span class="stamp"><i></i>Saved on this PC only</span>
+    </div>
+    <div>
+      <h2 class="display" id="privacy-title">Your notes stay on your PC<span class="dot">.</span></h2>
+      <p class="lede">No account. No cloud. No tracking.</p>
+      <p class="body">They’re plain files in a folder you can open. They aren’t encrypted, so look after them like any other document.</p>
+      <a class="text-link" href="privacy.html">Read the privacy page</a>
+    </div>
+  </div>
+</section>
+
+<section class="sheet linen" id="faq" aria-labelledby="faq-title">
+  <div class="wrap faq-grid">
+    <div class="faq-side">
+      <h2 class="display" id="faq-title">Good to know<span class="dot">.</span></h2>
+      <dl class="shortcuts">
+        <div><dt>New note</dt><dd><span class="keys"><kbd class="kbd">Ctrl</kbd><span class="plus">+</span><kbd class="kbd">Shift</kbd><span class="plus">+</span><kbd class="kbd">T</kbd></span></dd></div>
+        <div><dt>Open the board</dt><dd><span class="keys"><kbd class="kbd">Ctrl</kbd><span class="plus">+</span><kbd class="kbd">Shift</kbd><span class="plus">+</span><kbd class="kbd">Space</kbd></span></dd></div>
+        <div><dt>Bring back ghosts</dt><dd><span class="keys"><kbd class="kbd">Ctrl</kbd><span class="plus">+</span><kbd class="kbd">Alt</kbd><span class="plus">+</span><kbd class="kbd">G</kbd></span></dd></div>
+      </dl>
+    </div>
+    <div class="faq-list">
+<details class="faq"><summary>Is it really free?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>Yes. Everything on this page, with no trial and no account. If it earns a spot on your desktop, you can buy me a coffee.</p></div></div></details>
+<details class="faq"><summary>What else can it do?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>Due dates and repeats. A focus timer on any note. A shelf for saved links. Four ways to finish: crush, toss, shred or ash. Backup and import. It can also start with Windows, if you want it to.</p></div></div></details>
+<details class="faq"><summary>Does it keep running in the background?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>Yes, so your notes can float and the shortcuts work. Close the board and it waits in the tray. To stop it completely, right-click the tray icon and choose Quit.</p></div></div></details>
+<details class="faq"><summary>I set a note aside by mistake. Can I get it back?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>Yes. Finished notes wait in Crushed and the rest go to Ashes. Revive brings back either.</p></div></div></details>
+<details class="faq"><summary>What happens to my notes if I uninstall?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>Export a backup first, from Settings. Depending on how you installed the app, Windows may remove your notes along with it.</p></div></div></details>
+<details class="faq"><summary>Is there a Mac or phone version?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>No. It’s made for Windows 10 and 11, and leans on things only Windows does.</p></div></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="sheet last" id="download" aria-labelledby="download-title">
+  <i class="tape" aria-hidden="true"></i>
+  <div class="wrap">
+    <h2 class="display" id="download-title">What will you crush today<span>?</span></h2>
+    <a class="fab ink" id="last-cta" data-get href="https://github.com/Tea4Toye/real_stickynote/releases/latest/download/RealStickyNote-Setup.exe"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
+    <p class="meta-line">Free, for Windows 10 and 11. No account.</p>
+    <details class="faq install"><summary>Windows showed a warning?<span class="chev" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary><div class="answer"><div><p>That’s normal for a new app from a small maker. Click <strong>More info</strong>, then <strong>Run anyway</strong>. When it asks, install it just for you.</p></div></div></details>
+  </div>
+  <div class="floor" id="floor" aria-hidden="true">
+    <img src="img/ball-mint.webp" alt="" style="--x:1%;--b:-10px;--w:150px;--r:12deg;--d:1"><img src="img/ball-orange.webp" alt="" style="--x:11%;--b:-22px;--w:176px;--r:-18deg;--d:0"><img src="img/ball-lavender.webp" alt="" style="--x:6.5%;--b:84px;--w:138px;--r:40deg;--d:3"><img src="img/ball-rose.webp" alt="" style="--x:23%;--b:-26px;--w:146px;--r:8deg;--d:2"><img src="img/ball-yellow.webp" alt="" style="--x:70%;--b:-26px;--w:150px;--r:-30deg;--d:2"><img src="img/ball-blue.webp" alt="" style="--x:78.5%;--b:-16px;--w:184px;--r:16deg;--d:0"><img src="img/ball-mint.webp" alt="" style="--x:90.5%;--b:-18px;--w:152px;--r:-12deg;--d:1"><img src="img/ball-rose.webp" alt="" style="--x:85.5%;--b:108px;--w:132px;--r:70deg;--d:3">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <p>Made by one person at Tea Studio.</p>
+    <a class="coffee" href="https://ko-fi.com/teastudio" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-coffee"/></svg>Buy me a coffee</a>
+    <ul class="footer-links" role="list">
+      <li><a href="privacy.html">Privacy</a></li>
+      <li><a href="mailto:contact.teastudio@gmail.com">Contact</a></li>
+      <li><a href="https://github.com/Tea4Toye/real_stickynote">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

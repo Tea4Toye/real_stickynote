@@ -9,6 +9,8 @@ const defaults = () => ({
     protectCapture: false, autoPrivacy: false, ghostOpacity: 0.65,
     linkCatcher: false, launchAtLogin: false, tuckAppNotes: true,
     morningTime: '08:00', eveningTime: '18:00', dailyPrompts: false,
+    // Support: when this PC first ran the app, and whether the one-time coffee note was answered.
+    firstUsedAt: '', supportAsked: false,
   },
 });
 
@@ -34,6 +36,7 @@ function validate(data) {
   }
   if (!['crush','toss','shred','ash'].includes(settings.effect)) settings.effect = 'crush';
   settings.ghostOpacity = Math.max(0.25, Math.min(0.95, settings.ghostOpacity));
+  if(settings.firstUsedAt&&(settings.firstUsedAt.length>40||!Number.isFinite(Date.parse(settings.firstUsedAt))))settings.firstUsedAt='';
   for(const key of ['morningTime','eveningTime'])if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(settings[key]))settings[key]=defaults().settings[key];
   return {version:1, notes:data.notes, links:data.links, wraps:data.wraps, settings};
 }

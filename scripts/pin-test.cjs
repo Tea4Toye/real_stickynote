@@ -23,6 +23,11 @@ let app, charmap;
 const state = page => page.evaluate(() => window.sticky.snapshot());
 const binding = async (page, id) => (await state(page)).notes.find(n => n.id === id).appBinding;
 const noteVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('view=note'))?.isVisible());
+// Windows only lets the app in use bring a window forward, so switch with Alt held, the way a person would.
+const bringForward = name => execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+  Add-Type 'using System;using System.Runtime.InteropServices;public class F{[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]public static extern void keybd_event(byte a,byte b,uint c,UIntPtr d);}'
+  foreach($i in 1..40){ Start-Sleep -Milliseconds 250; $p=Get-Process ${name} -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if($p){break} }
+  [F]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [void][F]::SetForegroundWindow($p.MainWindowHandle); [F]::keybd_event(0x12,0,2,[UIntPtr]::Zero)`], { windowsHide: true, timeout: 25000 });
 const openMenu = '.picker-menu:not(.closing)';
 
 (async () => {
@@ -39,6 +44,7 @@ const openMenu = '.picker-menu:not(.closing)';
 
     // 1. Floating note: open Character Map so it's the app you're in, then press the note's pin.
     charmap = spawn('charmap.exe', [], { detached: false, stdio: 'ignore' });
+    bringForward('charmap');
     await expect.poll(async () => (await state(board)).runtime.foreground?.name?.toLowerCase(), { timeout: 10000 }).toBe('charmap');
     const pin = paper.locator('[data-action="bind-note"]');
     await pin.hover();
@@ -52,7 +58,7 @@ const openMenu = '.picker-menu:not(.closing)';
 
     // The pinned note shows while Character Map is in front and hides while another app is.
     assert.equal(await noteVisible(), true);
-    const other = spawn('winver.exe', [], { stdio: 'ignore' });
+    const other = spawn('winver.exe', [], { stdio: 'ignore' }); bringForward('winver');
     await expect.poll(async () => (await state(board)).runtime.foreground?.name?.toLowerCase(), { timeout: 10000 }).toBe('winver');
     await expect.poll(noteVisible, { timeout: 5000 }).toBe(false);
     other.kill(); try { execFileSync('taskkill', ['/IM', 'winver.exe', '/F'], { stdio: 'ignore' }); } catch {}

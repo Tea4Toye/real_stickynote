@@ -1,0 +1,3 @@
+        <desktop:Extension Category="windows.startupTask" Executable="app\Real Sticky Note.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="RealStickyNoteStartup" Enabled="false" DisplayName="Real Sticky Note" />
+        </desktop:Extension>

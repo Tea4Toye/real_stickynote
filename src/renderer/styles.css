@@ -933,3 +933,28 @@ html[data-vt="tab"]::view-transition-new(tab-content), html[data-vt="tab"]::view
 html[data-vt="tab"]::view-transition-new(*.card), html[data-vt="tab"]::view-transition-new(*.card):only-child { animation: vt-pop var(--dur-bouncy) var(--spring-bouncy) 110ms both; }
 @keyframes vt-tab-out { to { opacity: 0; translate: 0 -6px; } }
 @keyframes vt-tab-in { from { opacity: 0; translate: 0 10px; } }
+
+/* Support the maker: a quiet link in the board's foot line, a row in Settings, and one note, asked once. */
+.burn-status .foot-break { flex-basis: 100%; height: 0; }
+.support-link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted); font: inherit; padding: 3px 8px; margin: -3px 0; border-radius: var(--r-full);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), scale var(--dur-bouncy) var(--spring-bouncy); }
+.support-link:hover { background: var(--paper-yellow); color: var(--ink); }
+.support-link:active { scale: 0.95; }
+.support-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.support-ask { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  margin: 14px 0 6px; padding: 14px 14px 14px 16px; background: var(--paper); border-radius: var(--r-lg); corner-shape: var(--squircle);
+  box-shadow: var(--shadow-2); animation: support-in var(--dur-expressive) var(--spring-expressive) both; }
+.support-cup { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-sm); corner-shape: var(--squircle); background: rgba(255, 255, 255, 0.7); color: var(--ink); }
+.support-copy strong { display: block; font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.support-copy p { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--paper-ink); }
+.support-buttons { display: flex; gap: 8px; }
+.support-buttons .tonal { background: rgba(255, 255, 255, 0.7); min-height: 34px; padding: 0 14px; }
+.support-buttons .primary { min-height: 34px; padding: 0 16px; }
+@media (max-width: 560px) { .support-ask { grid-template-columns: auto minmax(0, 1fr); } .support-buttons { grid-column: 1 / -1; justify-content: flex-end; } }
+@keyframes support-in { from { opacity: 0; translate: 0 10px; scale: 0.98; } }
+.support-button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-full);
+  background: var(--paper-yellow); color: var(--ink); font-size: 13px; font-weight: 650; transition: scale var(--dur-bouncy) var(--spring-bouncy), border-radius var(--dur-bouncy) var(--spring-bouncy); }
+.support-button:active { scale: 0.95; border-radius: 15px; }
+.support-row { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .support-ask { animation: none; } }
+.support-button.plain { background: var(--surface-tonal); }
