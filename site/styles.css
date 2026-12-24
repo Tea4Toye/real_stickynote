@@ -392,7 +392,7 @@ html:not(.js) .hot, html:not(.js) .bigkeys, html:not(.js) .alt, html:not(.js) .p
 .install .chev { width: 26px; height: 26px; background: rgba(255, 255, 255, .6); }
 .install[open]:not(.closing) .chev { background: #fff; }
 .install .answer p { padding: 6px 0 12px; text-align: center; font-size: 15.5px; }
-.floor { position: absolute; inset: auto 0 0; height: 260px; }
+.floor { position: absolute; inset: auto 0 0; height: 260px; overflow-x: clip; }
 @media (max-width: 760px) {
   .last { padding-top: 120px; padding-bottom: 230px; } .floor img { width: calc(var(--w) * .66); }
   .floor img:nth-child(4), .floor img:nth-child(7) { display: none; }
