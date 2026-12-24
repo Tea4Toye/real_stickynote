@@ -6,7 +6,7 @@ A Windows desktop app for notes that stay in sight until the work is done. Each 
 
 ## Run the app
 
-Get the installer from [real-sticky-note.vercel.app](https://real-sticky-note.vercel.app) or the [latest release](https://github.com/Tea4Toye/real_stickynote/releases/latest). If you built it yourself, run `release/RealStickyNote-Setup.exe`, or open `release/win-unpacked/Real Sticky Note.exe` directly. Keep the entire `win-unpacked` folder together. Windows 10/11 x64; no administrator access required. The installer is unsigned, so Windows may show a publisher warning.
+Get the installer from [realstickynote.vercel.app](https://realstickynote.vercel.app) or the [latest release](https://github.com/Tea4Toye/real_stickynote/releases/latest). If you built it yourself, run `release/RealStickyNote-Setup.exe`, or open `release/win-unpacked/Real Sticky Note.exe` directly. Keep the entire `win-unpacked` folder together. Windows 10/11 x64; no administrator access required. The installer is unsigned, so Windows may show a publisher warning.
 
 For development, with Node.js 24 installed:
 
@@ -72,7 +72,7 @@ Real Sticky Note is free. A **Support the maker** link at the foot of the board,
 
 ## Website
 
-`site/` is the public page, live at [real-sticky-note.vercel.app](https://real-sticky-note.vercel.app). It is static, with no build step (`index.html`, `styles.css`, `main.js`, `crumple.js`, `img/`). Its Download buttons fetch `RealStickyNote-Setup.exe` from this repository's latest GitHub release, so every release must carry a file with that exact name.
+`site/` is the public page, live at [realstickynote.vercel.app](https://realstickynote.vercel.app). It is static, with no build step (`index.html`, `styles.css`, `main.js`, `crumple.js`, `img/`). Its Download buttons fetch `RealStickyNote-Setup.exe` from this repository's latest GitHub release, so every release must carry a file with that exact name.
 
 - `npm run site:shots` recaptures the app pictures, `node scripts/site-balls.mjs` renders the paper balls, and `python scripts/site-images.py` turns both into the WebP files in `site/img/`. Raw captures go to `site/shots/`, which is git-ignored.
 - `vercel deploy --prod` from the repository root publishes it (`vercel.json`, `.vercelignore`).
