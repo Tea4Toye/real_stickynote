@@ -6,7 +6,7 @@ A Windows desktop app for notes that stay in sight until the work is done. Each 
 
 ## Run the app
 
-Get the installer from [realstickynote.vercel.app](https://realstickynote.vercel.app) or the [latest release](https://github.com/Tea4Toye/real_stickynote/releases/latest). If you built it yourself, run `release/RealStickyNote-Setup.exe`, or open `release/win-unpacked/Real Sticky Note.exe` directly. Keep the entire `win-unpacked` folder together. Windows 10/11 x64; no administrator access required. The installer is unsigned, so Windows may show a publisher warning.
+Get it from the [Microsoft Store](https://apps.microsoft.com/detail/9PDL0C61V923) or [realstickynote.vercel.app](https://realstickynote.vercel.app), which hands you the same Store version. The installer file is also on the [latest release](https://github.com/Tea4Toye/real_stickynote/releases/latest). If you built it yourself, run `release/RealStickyNote-Setup.exe`, or open `release/win-unpacked/Real Sticky Note.exe` directly. Keep the entire `win-unpacked` folder together. Windows 10/11 x64; no administrator access required. That installer file is unsigned, so Windows may show a warning; the Store version has none.
 
 For development, with Node.js 24 installed:
 
@@ -72,12 +72,14 @@ Real Sticky Note is free. A **Support the maker** link at the foot of the board,
 
 ## Website
 
-`site/` is the public page, live at [realstickynote.vercel.app](https://realstickynote.vercel.app). It is static, with no build step (`index.html`, `styles.css`, `main.js`, `crumple.js`, `img/`). Its Download buttons fetch `RealStickyNote-Setup.exe` from this repository's latest GitHub release, so every release must carry a file with that exact name.
+`site/` is the public page, live at [realstickynote.vercel.app](https://realstickynote.vercel.app). It is static, with no build step (`index.html`, `styles.css`, `main.js`, `crumple.js`, `img/`). Its Download buttons fetch the small Store installer that Microsoft signs (`get.microsoft.com/installer/download/9PDL0C61V923`), so people get whichever version the Store has.
 
 - `npm run site:shots` recaptures the app pictures, `node scripts/site-balls.mjs` renders the paper balls, and `python scripts/site-images.py` turns both into the WebP files in `site/img/`. Raw captures go to `site/shots/`, which is git-ignored.
 - `vercel deploy --prod` from the repository root publishes it (`vercel.json`, `.vercelignore`).
 
 ## Microsoft Store
+
+Live since December 2026 as [Real Sticky Note](https://apps.microsoft.com/detail/9PDL0C61V923) (product `9PDL0C61V923`).
 
 `npm run package:store` builds `release/RealStickyNote-<version>-Store.appx` with the identity reserved in Partner Center. It is unsigned on purpose: the Store signs it. `npm run store:assets` redraws the tiles in `build/appx/` and the listing art in `release/store/`. In the Store build, start-up is handled by Windows' own start-up setting.
 

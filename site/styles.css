@@ -68,7 +68,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .skip-link:focus { top: 12px; }
 .icon { width: 1.25em; height: 1.25em; fill: currentColor; flex-shrink: 0; }
 .wrap { width: min(var(--wrap), 100% - 2 * var(--gutter)); margin-inline: auto; }
-.fab, .kbd, .bigkey, .video-frame, .desktop, .win, .taskbar, .sheet, .nav-ind, .nav-cta, .replay, .nap-shape, .win-chrome .rows p, .hot, .paper, .duo-stage, .doc, .faq-list, .install, .shortcuts, .nav-inner, .hot, .coffee { corner-shape: var(--squircle); }
+.fab, .kbd, .bigkey, .video-frame, .desktop, .win, .taskbar, .sheet, .nav-ind, .nav-cta, .replay, .nap-shape, .win-chrome .rows p, .hot, .paper, .duo-stage, .doc, .faq-list, .shortcuts, .nav-inner, .hot, .coffee { corner-shape: var(--squircle); }
 
 /* ---------- Type ---------- */
 .display { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.032em; line-height: 1.02; text-wrap: balance; }
@@ -387,11 +387,9 @@ html:not(.js) .hot, html:not(.js) .bigkeys, html:not(.js) .alt, html:not(.js) .p
 .last .meta-line { color: var(--ink-2); }
 .last .wrap { position: relative; z-index: 1; }
 .tape { position: absolute; left: 50%; top: -23px; width: 176px; height: 48px; margin-left: -88px; rotate: -2.5deg; border-radius: 5px; background: rgba(255, 252, 240, .72); box-shadow: 0 2px 6px rgba(38, 40, 31, .16), inset 0 0 0 1px rgba(255, 255, 255, .5); }
-.install { max-width: 430px; margin: 26px auto 0; border: 0; text-align: left; }
-.install summary { justify-content: center; font-size: 15px; padding: 10px 0; color: var(--ink-2); }
-.install .chev { width: 26px; height: 26px; background: rgba(255, 255, 255, .6); }
-.install[open]:not(.closing) .chev { background: #fff; }
-.install .answer p { padding: 6px 0 12px; text-align: center; font-size: 15.5px; }
+.store-badge { display: inline-block; margin-top: 30px; border-radius: 8px; transition: translate var(--dur-bouncy) var(--spring-bouncy); }
+.store-badge img { display: block; width: 168px; height: auto; }
+.store-badge:hover { translate: 0 -2px; }
 .floor { position: absolute; inset: auto 0 0; height: 260px; overflow-x: clip; }
 @media (max-width: 760px) {
   .last { padding-top: 120px; padding-bottom: 230px; } .floor img { width: calc(var(--w) * .66); }
